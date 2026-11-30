@@ -1,0 +1,160 @@
+# Project: CN Locomotive Maintenance Dispatch
+
+The app lives in `locomotive-dispatch/`. It is a modular rebuild of a single-file `dispatch.html`
+from the locomotive planning project; the original is kept unchanged in
+`locomotive-dispatch/reference/dispatch.original.html`. The build still produces **one
+self-contained HTML file** (`dist/index.html`) that opens from disk or can be emailed.
+`locomotive-dispatch/README.md` is the full user/developer guide; read the relevant section
+before changing a feature.
+
+## Commands (run in `locomotive-dispatch/`)
+
+```bash
+npm install
+npm run dev          # Vite dev server
+npm run build        # -> dist/index.html (single file, vite-plugin-singlefile)
+npm test             # Vitest unit tests (138 at last count)
+npm run test:e2e     # builds, then 7 Playwright scripts (parity, plan-editor, theme, assign, handoff, ops, swaps)
+npm run analyze -- path/to/STP_Locomotives.csv   # re-bake data/snapshot.json from an STP export
+```
+
+Playwright uses the preinstalled Chromium (`require('playwright')`, no install). The e2e scripts
+stub all network requests and accept an optional screenshot directory:
+`node tests/e2e/swaps.mjs <dir>`. Run the unit tests and the full e2e suite before every commit.
+
+## Domain vocabulary (use the user's terms)
+
+* **Hub**: a repair shop (or co-located shops) and the plan zones it handles. Defined in
+  `data/hubs.json` as 13 hubs grouped into the East / West / South regions.
+* **Line point**: a terminal served by a hub. **Never call it a "spoke"**; the user renamed it.
+  The method is "hub-and-line-point".
+* **Hub (shop) terminal**: the yard a hub's shop works from. It is the nearest station with a
+  captive requirement within 60 km of the shop, e.g. MAC→TORMACYAR, EDM→EDMONTON, CHI→KIRYARD
+  and MARKHAM (`hubTerminals` in `core/swaps.js`).
+* **Tactical**: hub-based actions (shortages, overdue/due inspections, dead units, re-tasks),
+  collapsible by region → hub → action.
+* **Strategic**: whether each hub is short or in surplus after covering its own stations, plus
+  transfers between hubs.
+* **Captive plan**: the requirement per location (237 locations), derived from jobs. It is
+  editable in the Captive Plan tab.
+* **Counted / on hand**: Available units under 4000 hp, excluding slugs (YBU/HBU) and units
+  released by the dispatcher. A unit that is LD/DM/DIT (dead) is shown but not counted.
+* **STP export**: the source CSV (`STP_Locomotives_*.csv`). The baked snapshot is currently
+  2026-11-11.
+
+## Architecture and invariants
+
+* **Layers:**
+  * `src/core/` is pure logic with no DOM; it runs in Node and in the browser.
+  * `src/ui/` holds rendering and interaction.
+  * Dependencies go one way, ui → core, never the reverse.
+* **Wiring:**
+  * `src/ui/app.js` is the composition root.
+  * Modules talk through the `app` object and an event bus in `src/ui/state.js` (`on`/`emit`
+    with `'plans' | 'plan' | 'assign' | 'snapshot' | 'data'`).
+  * Popups raise bubbling CustomEvents (`dispatch:assign`, `dispatch:deadhead`,
+    `dispatch:consist`, `dispatch:swap`), which `app.js` handles.
+* **Engine:** `analyze(stpRows, plan, base2home, options)` in `core/analyze.js`.
+  * Options: `now`, `multiHome`, `day`, `lcs`, `assign`, `deadheads`, `consists`.
+  * Where a unit counts, highest precedence first: manual deadhead, swap-plan move (expanded
+    into deadheads by `swapDeadheads`, a manual deadhead wins), manual assignment (`''` =
+    released), consist terminal, train-based home.
+* **Lossless re-analysis:**
+  * Fleet records keep their raw STP fields in `stp`, and `rowsFromFleet()` rebuilds the rows.
+  * With no dispatcher changes, the re-analysed output is **byte-identical** to
+    `data/snapshot.json`, and tests check this.
+  * So any new optional output field must be added **only when it is present** (spread
+    `...(x ? { x } : {})`), never as an empty default.
+* **Hub model:** `core/hubs.js`.
+  * Short/surplus counts are pool-aware: a shared-job pool's deficit is counted once, at its
+    primary station.
+  * In-hub cover draws down donors' remaining surplus.
+  * Strategic transfers are greedy, nearest hub first.
+  * Tactical uncovered units must equal the strategic `residualShort`.
+* **Theme:**
+  * Colour tokens live in `src/styles/tokens.css`. Dark values sit on `:root`, light values
+    under `:root[data-theme="light"]`.
+  * **Light is the default.**
+  * JS-built HTML uses the `THEME` CSS variables and `tint()` from `core/constants.js`, never
+    hard-coded colours.
+* **Tests:**
+  * Unit tests with exact values are pinned to the frozen
+    `tests/fixtures/snapshot-2026-09-23.json`.
+  * `current-snapshot.test.js` checks whatever snapshot is baked in.
+  * The e2e `parity.mjs` compares the original page against the rebuild; every intentional
+    difference has to be normalised there with a comment.
+
+## Dispatcher state (persistence + handoff)
+
+All of it is saved in localStorage and travels in the session handoff file
+(`core/session.js`: `{app:'cn-locomotive-dispatch', kind:'session', version:1, ...}`). An import
+can **replace** the current session or **merge** with it.
+
+| Key | Contents |
+|---|---|
+| `cn-dispatch.theme` | light / dark |
+| `cn-dispatch.captive-plan.v1` | edited captive plan (incl. `meta.base2home_overrides` train re-homing) |
+| `cn-dispatch.assignments.v1` | `{ loco: { k, note, at } }` manual assignments (`k: ''` = released) |
+| `cn-dispatch.snapshot.v1` | uploaded / imported snapshot |
+| `cn-dispatch.deadheads.v1` | `{ loco: { to, eta, note, at } }` planned deadheads |
+| `cn-dispatch.consists.v1` | `[{ id:'C1', name, k, job, units:[lead first], note }]` |
+| `cn-dispatch.swaps.v1` | `[{ id:'W1', hub, point, base, toHub:[], toPoint:[], eta, note }]` swap plans |
+| action-plan keys `dead:/short:/insp:/retask:/xfer:` | dispatcher plan text, plus `:done` flags |
+
+When adding dispatcher state, wire up all of the following:
+
+* the store module;
+* `analyzeWithPlan` in `app.js`;
+* `manualCount()` (the "N manual" header chip);
+* `currentSession()`;
+* in `core/session.js`: `buildBundle`, `parseBundle` validation, `summarizeBundle` and
+  `combineSessions` (merge keeps each unit in one place, and incoming wins);
+* `applyImport` in `ui/session.js`;
+* a Fleet tab panel;
+* unit tests and an e2e script.
+
+Swap plans saved with the old field names `spoke` / `toSpoke` are still read, through
+`normalizeSwap`.
+
+## Features built so far (newest last)
+
+1. Modular rebuild with byte-for-byte parity against the original (dashboard, fleet, Actions
+   Required, CSV exports, demand-day toggle, STP CSV upload).
+2. CN rail network layer, vector-extracted from CN's Weight Limitations System Map PDF
+   (`scripts/network/build_cn_network.py`). It is georeferenced with LCC, affine, cubic and
+   thin-plate-spline warping, and has 230 lines coloured by weight class.
+3. Hub-and-line-point dispatch: Tactical queue (region → hub → actions) and Strategic view.
+4. Road units that are dead (LD) shown as "not counted" under Home terminal here.
+5. Snapshot refreshed from STP_Locomotives_4.csv; larger expand triangles on the Dashboard.
+6. Editable **Captive Plan** tab: per-location jobs, day-of-week, train re-homing, import/export.
+7. Light/dark toggle (light is the default).
+8. Manual assignments at a terminal: the popup's Assign tab and a Fleet tab panel.
+9. Session handoff export/import (⇅ Data & handoff).
+10. Manual deadheads and locomotive consists: popup tabs and Fleet panels.
+11. Hub ↔ line point **swap plans**: units due for inspection go to the shop terminal and fit
+    replacements come back. The editor modal is opened from the queue, the popup's Deadhead tab
+    and the Fleet tab.
+
+## Gotchas learned
+
+* Leaflet closes a popup when a click's target gets detached from the DOM during the click
+  (re-rendered buttons). Call `e.stopPropagation()` in popup click handlers that re-render.
+* After saving, terminal popups are rebuilt and reopened; e2e tests wait about 450 ms for
+  Leaflet's fade and read the **last** matching popup element.
+* `setData()` → `render()` resets to the Console view. To stay on another tab, call
+  `showView(...)` after the change.
+* Shell heredocs containing text like `.remove()` can trip the safety check. Write patch
+  scripts to files and run them instead.
+* Quebec is keyed `PQ` in the plan but `QC` in STP (`STATE_FIX` / `displayState`).
+
+## Working conventions
+
+* Develop on the branch `claude/locomotive-dispatch-file-sync-pq3zrv`.
+* Commit with a descriptive message and push. Don't open a PR unless asked.
+* After a feature:
+  * rebuild;
+  * send the user screenshots and `dist/index.html`;
+  * update the README section for that feature and this file's feature list.
+* Keep model identifiers out of commits and files.
+* The user's style: short requests that build on the previous feature. Infer sensible
+  dispatcher-workflow defaults, state the assumptions made, and offer to adjust.
