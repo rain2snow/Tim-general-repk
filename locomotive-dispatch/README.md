@@ -357,6 +357,13 @@ npm run build
 bash tools/shift-layer/build.sh          # dist/index.html -> dist/dispatch-shift.html
 ```
 
+On Windows PowerShell, which has no `bash`, run it from `locomotive-dispatch\`. Both scripts
+also take a built page and an output path, e.g. `...\build.ps1 CaptiveFleetDispatch.html out.html`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\shift-layer\build.ps1
+```
+
 * **★ Priorities**, the right panel's default tab, lists every tactical action plus the strategic
   transfers in three tiers.
   * **Act now:** 0 on hand, cover the hub can't provide, or an overdue inspection.
