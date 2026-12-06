@@ -1,0 +1,92 @@
+/* ---------- touch layouts: phones, phones held sideways, tablets (≤1160px) ----------
+   Header: one row of actions + loco search, then a swipeable view switcher.
+   Console: the map fills the screen and Board / Map / Actions is a bottom tab bar; a shown panel
+   lies over the map (full width on phones, a side sheet on tablets). Loaded last so it wins the cascade. */
+@media(max-width:1160px){
+  .shell,.shell.lcol,.shell.rcol,.shell.lcol.rcol{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh}
+  .shell:not(.dashmode):not(.actmode):not(.fleetmode):not(.planmode){padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+
+  header{grid-column:1/-1;flex-wrap:wrap;gap:6px;padding:6px 10px 0;padding-top:max(6px,env(safe-area-inset-top))}
+  header .brand{min-width:0;order:0}
+  .brand h1,.brand .sub,.snap,.legend{display:none}
+  .locosearch{order:1;flex:1;min-width:0;max-width:420px;margin:0 auto 0 0}
+  .locosearch input,.locosearch input:focus{width:100%;height:38px;font-size:16px}
+  .locores{position:fixed;top:52px;left:10px;right:10px;width:auto;max-width:520px;max-height:60dvh}
+  .locores .r{padding:11px 12px}
+  #shiftchip{order:2;margin:0;height:38px;max-width:96px}
+  .reloadbtn{order:3}
+  .reloadbtn .hlbl{display:none}
+  .reloadbtn,.themetog{height:38px;min-width:38px;font-size:16px;flex:none}
+  .themetog{order:4}
+  .vtab{order:5;flex:0 0 calc(100% + 20px);margin:0 -10px;padding:4px 10px 6px;border:0;border-radius:0;background:none;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+  .vtab::-webkit-scrollbar{display:none}
+  .vtab button{flex:none;min-height:36px;padding:8px 14px;white-space:nowrap;scroll-snap-align:start;border:1px solid var(--border2)}
+  .vtab button.on{border-color:var(--cn)}
+
+  /* bottom tab bar for the console */
+  .mtab{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:1200;gap:6px;padding:6px 10px calc(6px + env(safe-area-inset-bottom));
+    background:var(--chrome);border-top:1px solid var(--border2)}
+  .mtab button{flex:1;max-width:240px;height:44px;margin:0 auto;font:600 14px 'IBM Plex Sans',sans-serif;color:var(--dim);background:var(--panel2);border:1px solid var(--border);border-radius:8px;cursor:pointer}
+  .mtab button.on{color:#fff;border-color:var(--cn);background:var(--cn)}
+  .shell.dashmode .mtab,.shell.actmode .mtab,.shell.fleetmode .mtab,.shell.planmode .mtab{display:none}
+
+  /* console: map and both panels share the one cell; a shown panel lies over the map */
+  #mapwrap{grid-row:2;grid-column:1;min-height:0}
+  .left,.right{display:none;grid-row:2;grid-column:1;z-index:800}
+  .left.show,.right.show{display:block;position:relative;top:auto;left:auto;right:auto;width:auto;max-width:none;height:auto;box-shadow:none;border:0}
+  .shell.lcol .left,.shell.rcol .right{overflow-y:auto}
+  .panel-collapse,.reopen-tab{display:none!important}
+  .map-note{display:none}
+  .pop-station .ppanes{max-height:34dvh}
+  #dash,#actreq,#planview,#fleetview{grid-column:1/-1}
+
+  /* touch targets */
+  .toggle,.dowtog{padding:11px 10px}
+  .dowdays button{padding:10px 0}
+  .qhead .seg button,.qhead .qmode button{min-height:36px}
+  .item{padding:13px 16px}
+  .px-switch button{padding:10px 8px}
+  .px-btn{min-height:36px;padding:7px 12px}
+  .px-chip{padding:8px 12px}
+  .px-maptog{padding:9px 12px}
+  .px-dlg input[type=text],.px-dlg textarea,.px-form input[type=text],.px-form textarea,.swp-card input,.swp-card select,.swp-card textarea,.ho-row input{font-size:16px}
+}
+
+/* tablets and phones held sideways: panels are side sheets, the map stays in view beside them */
+@media(min-width:721px) and (max-width:1160px){
+  .left.show{justify-self:start;width:340px;border-right:1px solid var(--border);box-shadow:10px 0 30px var(--shadow-lg)}
+  .right.show{justify-self:end;width:420px;border-left:1px solid var(--border);box-shadow:-10px 0 30px var(--shadow-lg)}
+}
+
+/* ---------- phones (≤720px) ---------- */
+@media(max-width:720px){
+  .px-hb{padding:3px}
+  .px-hb span{display:none}
+
+  /* full-screen views */
+  #dash,#actreq,#planview,#fleetview{padding:14px 12px 40px}
+  .dash-h{flex-wrap:wrap}
+  .kpis{grid-template-columns:1fr 1fr}
+  /* dashboard tree: narrow number columns; the balance bar repeats Net, so it goes */
+  .dtable,.dtable thead,.dtable tbody,.dtable tbody tr,.dtable td{display:block}
+  .dtable thead tr,.drow{display:grid;grid-template-columns:minmax(0,1fr) 62px 50px 52px}
+  .drow>span{padding:9px 6px}
+  .drow>span:nth-child(5),.dtable thead th:nth-child(5){display:none}
+  .dtable thead th{padding:8px 6px;font-size:9.5px;letter-spacing:.4px}
+  .drow .nm .tw{width:32px;height:32px;margin:-8px 0 -8px -6px}
+  /* captive plan: list scrolls inside its card, the editor follows it */
+  .pl-grid{grid-template-columns:minmax(0,1fr)}
+  .pl-filters input[type=search]{flex:1 1 100%;min-width:0;font-size:16px}
+  .pl-tbl{min-width:520px}
+  .pl-edit{position:static;max-height:none}
+  #planview .dash-h .pl-actions{margin-left:0}
+
+  /* dialogs fill the phone */
+  .px-modal{padding:8px;align-items:flex-end}
+  .px-dlg,.swp-card{max-height:calc(100dvh - 16px)}
+  .px-dlg footer .px-btn{flex:1}
+  #loader .lcard{width:calc(100% - 16px);padding:18px 16px;max-height:calc(100dvh - 16px)}
+  .ho-row{flex-wrap:wrap}
+  .ho-row input{flex:1 1 100%}
+  .swp-card{padding:14px}
+}

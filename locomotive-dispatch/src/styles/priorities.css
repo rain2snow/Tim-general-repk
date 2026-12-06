@@ -91,5 +91,4 @@ header .brand{min-width:221px}
 .ho-note{white-space:pre-line;max-height:180px;overflow:auto}
 /* the shift chip takes header room: below 1400px drop the header legend (the Map layers list keys the same symbols) */
 @media(max-width:1400px){header .legend{display:none}}
-@media(max-width:720px){#shiftchip{display:none}}
 @media(prefers-reduced-motion:reduce){.px-pulse{animation:none!important;opacity:.7}}

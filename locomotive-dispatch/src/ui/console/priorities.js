@@ -286,7 +286,7 @@ function renderBadges(open) {
     const h = hubOf(id);
     if (!h || h.lat == null) return;
     const m = L.marker([h.lat, h.lng], {
-      icon: L.divIcon({ className: '', html: `<div class="px-hb t-${v.tier}" data-hub="${escAttr(id)}" title="${escAttr(`${h.name}: ${v.n} open`)}"><b>${v.n}</b>${esc(h.name)}</div>`, iconSize: null }),
+      icon: L.divIcon({ className: '', html: `<div class="px-hb t-${v.tier}" data-hub="${escAttr(id)}" title="${escAttr(`${h.name}: ${v.n} open`)}"><b>${v.n}</b><span>${esc(h.name)}</span></div>`, iconSize: null }),
       zIndexOffset: 2000, riseOnHover: true, keyboard: false,
     });
     m.on('click', () => focusHub(id));

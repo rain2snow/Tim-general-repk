@@ -82,7 +82,7 @@ scripts/analyze-csv.mjs     CLI re-bake of data/snapshot.json
 scripts/network/            PDF -> data/cn-network.json build (Python) + corridor names
 tests/unit/                 Vitest: engine regression against the real snapshot + rules + planning
 tests/e2e/parity.mjs        Playwright: original vs rebuilt, every view, popups, exports, uploads
-tests/e2e/*.mjs             Playwright feature scripts (plan editor, theme, assign, handoff, ops, swaps, shift)
+tests/e2e/*.mjs             Playwright feature scripts (plan editor, theme, assign, handoff, ops, swaps, shift, mobile)
 ```
 
 **Dependency direction:** `ui -> core`, never the reverse. Everything in `core/` is testable without
@@ -400,6 +400,31 @@ shift chip; the Map layers list keys the same symbols.
 Tests: `tests/unit/priorities.test.js` (tiers, cover units, plan state, plan edits, turnover text)
 and `tests/e2e/shift.mjs` (every fix, desk filter, badges, plan jump, handover, import in a
 second browser). `parity.mjs` opens on the Queue tab with badges off (both noted there).
+
+## Phones and tablets
+
+The console works by touch from about 360 px wide up to 1160 px (phones in either orientation and
+tablets). Above 1160 px the desktop three-panel layout is unchanged. The rules live in
+`src/styles/mobile.css`, which loads last.
+
+* **Header**: the CN mark, the loco search, Start shift / Hand over, ⇅ (Data & handoff) and the
+  theme toggle on one row. Below them the view switcher scrolls sideways. The snapshot date chip and
+  the header legend are hidden; the Map layers list keys the same symbols.
+* **Console**: the map fills the screen. A bottom bar switches **Board / Map / Actions**. On a phone
+  the Board (network status, layers) or Actions (★ Priorities, queue) panel covers the map; from
+  721 px it opens as a side sheet with the map still beside it.
+* **Map**: hub attention badges show only the count on phones, so neighbouring hubs don't pile up.
+  Station popups size to the screen, and their detail tabs scroll inside the popup.
+* **Dashboard**: the balance bar column is dropped on phones (Net shows the same number) so
+  location names keep their room.
+* **Captive Plan**: the location table scrolls sideways inside its card; the editor sits below it.
+* **Dialogs** (Start shift, Hand over, Data & handoff, swap editor) open as bottom sheets on phones.
+  Text inputs use 16 px type so iOS does not zoom in on focus.
+* Tap targets are at least 32 px, most 36 to 44 px.
+
+`tests/e2e/mobile.mjs` checks an iPhone 13 (portrait and landscape) and an iPad: no sideways page
+scroll in any view, compact header, full-width panels, a station popup that opens by tap and fits,
+and a dashboard region that expands by tap.
 
 ## CN rail network layer
 

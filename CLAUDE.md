@@ -14,7 +14,7 @@ npm install
 npm run dev          # Vite dev server
 npm run build        # -> dist/index.html (single file, vite-plugin-singlefile)
 npm test             # Vitest unit tests (156 at last count), pinned to TZ=UTC in vite.config.js
-npm run test:e2e     # builds, then 8 Playwright scripts (parity, plan-editor, theme, assign, handoff, ops, swaps, shift)
+npm run test:e2e     # builds, then 9 Playwright scripts (parity, plan-editor, theme, assign, handoff, ops, swaps, shift, mobile)
 npm run analyze -- path/to/STP_Locomotives.csv   # re-bake data/snapshot.json from an STP export
 ```
 
@@ -147,6 +147,12 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
     * Shift, desk, pane and badge settings are per browser (`ui/shiftStore.js`), not in the handoff
       file.
 
+13. **Phones and tablets.** `src/styles/mobile.css` (loaded last) holds every rule for ≤1160 px:
+    a two-row header, a bottom Board / Map / Actions bar (`.mtab`, wired in `console/panels.js`),
+    panels that lie over the map (full width ≤720 px, side sheets above), count-only hub badges,
+    a 4-column dashboard tree and bottom-sheet dialogs. `tests/e2e/mobile.mjs` covers phone
+    portrait, phone landscape and iPad.
+
 ## Gotchas learned
 
 * Leaflet closes a popup when a click's target gets detached from the DOM during the click
@@ -163,6 +169,7 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
 * The right panel opens on ★ Priorities, which hides `#queue`. A script that reads or clicks the hub
   queue sets `cn-dispatch.prio-pane.v1` to `"queue"` with `addInitScript` (parity and swaps do), and
   parity also turns the map badges off (`cn-dispatch.map-attention.v1`), since they are extra markers.
+* Below 1160 px the touch layout in `mobile.css` takes over; the desktop header needs about 1157 px.
 * The header has no spare width at 1440 px. The shift chip is two short lines, and the header legend
   hides below 1400 px.
 * On a Windows checkout Git converts line endings to CRLF. Patch scripts must match CRLF or

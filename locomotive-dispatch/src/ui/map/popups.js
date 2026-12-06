@@ -487,8 +487,9 @@ function wireDeadheads(el, s, locoIndex, ctx) {
 /** Popup sizing: wide on desktop, never wider than the viewport. */
 export function stationPopupOptions() {
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
-  const w = Math.max(280, Math.min(620, vw - 40));
-  return { maxWidth: w, minWidth: Math.min(540, w), className: 'station-popup', autoPanPadding: [20, 20] };
+  // content width; the popup adds 2 × 16 px margin + border, and keeps 10 px clear of each screen edge
+  const w = Math.max(240, Math.min(620, vw - 54));
+  return { maxWidth: w, minWidth: Math.min(540, w), className: 'station-popup', autoPanPadding: [10, 20] };
 }
 
 export function deadPopup(d) {
