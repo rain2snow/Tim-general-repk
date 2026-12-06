@@ -134,6 +134,15 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
 11. Hub ↔ line point **swap plans**: units due for inspection go to the shop terminal and fit
     replacements come back. The editor modal is opened from the queue, the popup's Deadhead tab
     and the Fleet tab.
+12. **Shift layer** (`locomotive-dispatch/tools/shift-layer/`, injected into the built page by
+    `build.sh`, not yet in `src/`).
+    * ★ Priorities: tiered actions, each with a one-click best fix.
+    * Hub attention badges on the map.
+    * Adjust-plan links into the Captive Plan editor.
+    * Start shift / Hand over turnover, carried in the handoff file's `note`.
+
+    It was built against the 2026-11-11 build without Node, so `npm test` and e2e were not run
+    for it.
 
 ## Gotchas learned
 

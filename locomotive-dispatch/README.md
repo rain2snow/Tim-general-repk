@@ -345,6 +345,61 @@ The two modes always reconcile: the units the tactical plan leaves uncovered equ
 deficit. Both follow the day-of-week demand toggle. `tests/unit/hubs.test.js` covers assignment,
 pool handling, cover allocation, reconciliation, and transfers.
 
+## Shift layer: priorities, map attention, turnover
+
+`tools/shift-layer/` injects a layer into the built page. It is not yet a `src/` module. It reads
+the app through `window.dispatchApp` and acts only through the app's own events
+(`dispatch:assign`, `dispatch:deadhead`, `dispatch:swap`) and action-plan store. So its changes
+are saved, counted in the "N manual" chip and carried in the handoff file like any other change.
+
+```bash
+npm run build
+bash tools/shift-layer/build.sh          # dist/index.html -> dist/dispatch-shift.html
+```
+
+* **★ Priorities**, the right panel's default tab, lists every tactical action plus the strategic
+  transfers in three tiers.
+  * **Act now:** 0 on hand, cover the hub can't provide, or an overdue inspection.
+  * **Today:** a shortage the hub can cover, a re-task, a dead unit to route, or an inspection due
+    within 2 days.
+  * **Plan ahead:** a later inspection, a shared-pool member, or a hub transfer.
+
+  Each card gives the reason and a **Best fix**, with one-click apply:
+  * a shortage deadheads the specific spare units of the right family from the donors in the
+    cover plan;
+  * a re-task assigns the unit in place;
+  * an inspection opens the swap editor pre-filled;
+  * a dead unit or a transfer logs a plan.
+
+  Each card also has **Map**, **Adjust plan** (opens the location in the Captive Plan editor),
+  **Note** and **✓ Done**. The "Queue by hub" tab is the original queue.
+* **My desk** filters to the network, a region or a hub. It is stored in `cn-dispatch.desk.v1`.
+* **Attention on map**: each hub badge shows its open count, coloured by the hub's most urgent tier.
+  Clicking a badge filters to that hub. Act-now locations pulse. The toggle is
+  `cn-dispatch.map-attention.v1`.
+* The panel footer lists the **captive plan edits in effect** against the built-in plan.
+* **Shift turnover**: the header chip **Start shift ▸** becomes **Hand over ▸** during a shift.
+  * The handover covers:
+    * network state;
+    * moves made this shift, read from the `at` timestamps of assignments, deadheads, swaps
+      and consists;
+    * items in progress, with their notes;
+    * Act-now items nobody has addressed;
+    * plan edits;
+    * the dispatcher's note.
+  * **Copy text** puts it on the clipboard.
+  * **Export handoff file** writes the turnover into the session file's `note`. The note field is
+    a one-line input, so line breaks are stored as U+2028.
+  * When the next dispatcher imports the file, the turnover shows at the top of ★ Priorities
+    until they acknowledge it.
+  * The shift is kept in `cn-dispatch.shift.v1` and the received turnover in
+    `cn-dispatch.turnover-in.v1`. Both are per browser; only the handoff file carries the
+    turnover between people.
+
+To make it a proper module, move `shift.js` to `src/ui/shift.js` and start it from `app.js`.
+Replace the polling `tick()` with `on('assign' | 'plans' | 'plan' | 'snapshot', render)`, move the
+CSS to `src/styles/`, and add an e2e script.
+
 ## CN rail network layer
 
 The **CN rail network** map layer is extracted from CN's own *Weight Limitations System Map* (rev. 7/2016),
