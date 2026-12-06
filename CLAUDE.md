@@ -13,12 +13,13 @@ before changing a feature.
 npm install
 npm run dev          # Vite dev server
 npm run build        # -> dist/index.html (single file, vite-plugin-singlefile)
-npm test             # Vitest unit tests (138 at last count)
-npm run test:e2e     # builds, then 7 Playwright scripts (parity, plan-editor, theme, assign, handoff, ops, swaps)
+npm test             # Vitest unit tests (156 at last count), pinned to TZ=UTC in vite.config.js
+npm run test:e2e     # builds, then 8 Playwright scripts (parity, plan-editor, theme, assign, handoff, ops, swaps, shift)
 npm run analyze -- path/to/STP_Locomotives.csv   # re-bake data/snapshot.json from an STP export
 ```
 
-Playwright uses the preinstalled Chromium (`require('playwright')`, no install). The e2e scripts
+Playwright is a dev dependency. `tests/e2e/launch.mjs` picks the browser: its bundled Chromium by
+default, the installed Microsoft Edge on Windows (no download), or `E2E_CHANNEL`. The e2e scripts
 stub all network requests and accept an optional screenshot directory:
 `node tests/e2e/swaps.mjs <dir>`. Run the unit tests and the full e2e suite before every commit.
 
@@ -51,7 +52,7 @@ stub all network requests and accept an optional screenshot directory:
 * **Wiring:**
   * `src/ui/app.js` is the composition root.
   * Modules talk through the `app` object and an event bus in `src/ui/state.js` (`on`/`emit`
-    with `'plans' | 'plan' | 'assign' | 'snapshot' | 'data'`).
+    with `'plans' | 'plan' | 'assign' | 'snapshot' | 'data' | 'import' | 'turnover' | 'priorities'`).
   * Popups raise bubbling CustomEvents (`dispatch:assign`, `dispatch:deadhead`,
     `dispatch:consist`, `dispatch:swap`), which `app.js` handles.
 * **Engine:** `analyze(stpRows, plan, base2home, options)` in `core/analyze.js`.
@@ -134,15 +135,17 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
 11. Hub ↔ line point **swap plans**: units due for inspection go to the shop terminal and fit
     replacements come back. The editor modal is opened from the queue, the popup's Deadhead tab
     and the Fleet tab.
-12. **Shift layer** (`locomotive-dispatch/tools/shift-layer/`, injected into the built page by
-    `build.sh`, not yet in `src/`).
-    * ★ Priorities: tiered actions, each with a one-click best fix.
-    * Hub attention badges on the map.
-    * Adjust-plan links into the Captive Plan editor.
-    * Start shift / Hand over turnover, carried in the handoff file's `note`.
-
-    It was built against the 2026-11-11 build without Node, so `npm test` and e2e were not run
-    for it.
+12. **★ Priorities, map attention and shift turnover.**
+    * `core/priorities.js` ranks every tactical action and strategic transfer into Act now / Today /
+      Plan ahead, each with a best fix.
+    * `ui/console/priorities.js` is the right panel's default tab, with one-click fixes through the
+      `dispatch:*` events, a My desk filter, hub attention badges on the map and Adjust-plan links
+      (`openPlanLocation` in `planView.js`).
+    * `ui/shift.js` is the Start shift / Hand over chip. The turnover text goes into the session
+      file's `note` (`exportSession({ by, note })`), and `applyImport` emits `'import'` so it shows
+      at the top of ★ Priorities.
+    * Shift, desk, pane and badge settings are per browser (`ui/shiftStore.js`), not in the handoff
+      file.
 
 ## Gotchas learned
 
@@ -155,6 +158,15 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
 * Shell heredocs containing text like `.remove()` can trip the safety check. Write patch
   scripts to files and run them instead.
 * Quebec is keyed `PQ` in the plan but `QC` in STP (`STATE_FIX` / `displayState`).
+* The byte-identity tests depend on the time zone (day counts were baked in UTC); `vite.config.js`
+  pins `TZ=UTC` for Vitest. Without it 4 tests fail on a machine east or west of UTC.
+* The right panel opens on ★ Priorities, which hides `#queue`. A script that reads or clicks the hub
+  queue sets `cn-dispatch.prio-pane.v1` to `"queue"` with `addInitScript` (parity and swaps do), and
+  parity also turns the map badges off (`cn-dispatch.map-attention.v1`), since they are extra markers.
+* The header has no spare width at 1440 px. The shift chip is two short lines, and the header legend
+  hides below 1400 px.
+* On a Windows checkout Git converts line endings to CRLF. Patch scripts must match CRLF or
+  normalise first.
 
 ## Working conventions
 

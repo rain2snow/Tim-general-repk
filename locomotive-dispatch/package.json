@@ -10,13 +10,14 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "npm run build && node tests/e2e/parity.mjs && node tests/e2e/plan-editor.mjs && node tests/e2e/theme.mjs && node tests/e2e/assign.mjs && node tests/e2e/handoff.mjs && node tests/e2e/ops.mjs && node tests/e2e/swaps.mjs",
+    "test:e2e": "npm run build && node tests/e2e/parity.mjs && node tests/e2e/plan-editor.mjs && node tests/e2e/theme.mjs && node tests/e2e/assign.mjs && node tests/e2e/handoff.mjs && node tests/e2e/ops.mjs && node tests/e2e/swaps.mjs && node tests/e2e/shift.mjs",
     "analyze": "node scripts/analyze-csv.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4"
   },
   "devDependencies": {
+    "playwright": "^1.65.2",
     "vite": "^5.4.11",
     "vite-plugin-singlefile": "^2.0.3",
     "vitest": "^2.1.8"

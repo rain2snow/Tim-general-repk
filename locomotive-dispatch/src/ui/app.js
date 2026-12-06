@@ -31,6 +31,8 @@ import { openSwapEditor } from './swapEditor.js';
 import { loadSavedSnapshot, saveSnapshot, clearSavedSnapshot } from './snapshotStore.js';
 import { initSession } from './session.js';
 import { markerByKey } from './map/mapView.js';
+import { initPriorities } from './console/priorities.js';
+import { initShift } from './shift.js';
 
 /** Re-render everything derived from app.data. */
 export function render() {
@@ -311,6 +313,8 @@ export function startApp({ snapshot, reference, network, hubs }) {
   }
   const loader = initLoader(loadRows);
   initSession();
+  initPriorities();
+  initShift();
   try {
     if (saved) {                         // this browser has an edited plan: use it
       app.plan = { ...saved.plan, shops: reference.plan.shops };

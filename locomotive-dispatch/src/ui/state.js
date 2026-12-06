@@ -22,6 +22,10 @@ export const app = {
 };
 
 const listeners = {};
-/** Events: 'data' (snapshot re-rendered), 'plans' (a plan/resolved flag changed). */
+/**
+ * Events: 'data' (snapshot re-rendered), 'plans' (a plan/resolved flag changed), 'plan' (captive plan
+ * replaced), 'assign' (manual moves changed), 'snapshot', 'import' (session file applied; payload: the bundle),
+ * 'turnover' (a received turnover changed), 'priorities' (panel redrawn; payload: its turnover slot).
+ */
 export function on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); }
 export function emit(evt, payload) { (listeners[evt] || []).forEach((fn) => { try { fn(payload); } catch (e) { console.error(e); } }); }

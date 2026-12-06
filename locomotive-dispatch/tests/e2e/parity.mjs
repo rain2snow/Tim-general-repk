@@ -15,6 +15,7 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+import { launchOptions } from './launch.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 // The original file has the 2026-09-23 data baked in. To compare *code*, not data, run it on the
 // app's current snapshot: same original HTML with data/snapshot.json swapped into its data block.
@@ -45,6 +46,12 @@ async function open(browser, url) {
     if (u.includes('leaflet') && u.endsWith('.js')) return route.fulfill({ body: leafletJs, contentType: 'application/javascript' });
     if (u.includes('leaflet') && u.endsWith('.css')) return route.fulfill({ body: leafletCss, contentType: 'text/css' });
     return route.fulfill({ status: 404, body: '' });
+  });
+  // The rebuild adds ★ Priorities (opens the right panel on it) and hub attention badges (extra map markers).
+  // These checks read and click the hub queue and count station markers, so open on the queue tab with the
+  // badges off (the original page ignores both keys).
+  await page.addInitScript(() => {
+    try { localStorage.setItem('cn-dispatch.prio-pane.v1', '"queue"'); localStorage.setItem('cn-dispatch.map-attention.v1', 'false'); } catch { /* ignore */ }
   });
   await page.goto(url);
   await page.waitForFunction(() => document.getElementById('c-all').textContent !== '0');
@@ -234,7 +241,7 @@ function diff(a, b, at = '', out = []) {
   return out;
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(launchOptions());
 try {
   const csvFile = await writeSampleCsv();
   const [orig, rebuilt] = await Promise.all([collect(browser, ORIGINAL, false, csvFile), collect(browser, REBUILT, true, csvFile)]);

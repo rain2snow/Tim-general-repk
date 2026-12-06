@@ -13,8 +13,10 @@ still produces **one self-contained HTML file** that you can open from disk or e
 npm install
 npm run dev        # local dev server with hot reload
 npm run build      # -> dist/index.html (single file, data + JS + CSS inlined)
-npm test           # unit tests (engine, planning, exports)
-npm run test:e2e   # builds, then checks parity against the original in headless Chromium
+npm test           # unit tests (engine, planning, exports); pinned to UTC in vite.config.js
+npm run test:e2e   # builds, then parity against the original + feature scripts, in headless Chromium
+                   # (Playwright is a dev dependency; on Windows the scripts use the installed Edge,
+                   #  E2E_CHANNEL overrides)
 ```
 
 To refresh the built-in snapshot from a new STP export (same engine the browser uses):
@@ -59,6 +61,7 @@ src/
     planEdit.js               captive-plan editing: derivations, day-of-week, train re-homing, diff
     planning.js               donors, re-task candidates, loco index
     queue.js                  console action queue
+    priorities.js             ranked priorities + best fix, plan-edit lines, shift moves, turnover text
     actionsRequired.js        Actions Required worklists + CSV
     balance.js                dashboard KPIs, region/zone tree + CSV
     fleet.js, offplan.js      fleet status partition; off-plan train assignments
@@ -69,7 +72,8 @@ src/
     app.js                    composition root: wires modules once, re-renders on data change
     state.js, dom.js          shared state + event bus; DOM helpers
     map/                      Leaflet map, basemap probing, popups
-    console/                  layer toggles, tiles/counts, demand toggle, queue, panels
+    console/                  layer toggles, tiles/counts, demand toggle, queue, ★ Priorities, panels
+    shift.js, shiftStore.js   shift chip, handover / turnover, per-browser shift settings
     views/                    navigation, dashboard/, fleet, actions required, off-plan
     search.js, loader.js      loco search; STP CSV upload
   styles/                   original stylesheet split by feature (import order = cascade order)
@@ -78,6 +82,7 @@ scripts/analyze-csv.mjs     CLI re-bake of data/snapshot.json
 scripts/network/            PDF -> data/cn-network.json build (Python) + corridor names
 tests/unit/                 Vitest: engine regression against the real snapshot + rules + planning
 tests/e2e/parity.mjs        Playwright: original vs rebuilt, every view, popups, exports, uploads
+tests/e2e/*.mjs             Playwright feature scripts (plan editor, theme, assign, handoff, ops, swaps, shift)
 ```
 
 **Dependency direction:** `ui -> core`, never the reverse. Everything in `core/` is testable without
@@ -345,67 +350,56 @@ The two modes always reconcile: the units the tactical plan leaves uncovered equ
 deficit. Both follow the day-of-week demand toggle. `tests/unit/hubs.test.js` covers assignment,
 pool handling, cover allocation, reconciliation, and transfers.
 
-## Shift layer: priorities, map attention, turnover
+## Priorities, map attention and shift turnover
 
-`tools/shift-layer/` injects a layer into the built page. It is not yet a `src/` module. It reads
-the app through `window.dispatchApp` and acts only through the app's own events
-(`dispatch:assign`, `dispatch:deadhead`, `dispatch:swap`) and action-plan store. So its changes
-are saved, counted in the "N manual" chip and carried in the handoff file like any other change.
+The console's right panel opens on **★ Priorities**: every tactical action plus the strategic
+transfers, ranked, each with a plain reason and a **Best fix**. "Queue by hub" is the original queue.
+The logic is `core/priorities.js` (pure, unit-tested); the panel and map badges are
+`ui/console/priorities.js`; the shift chip and turnover are `ui/shift.js`.
 
-```bash
-npm run build
-bash tools/shift-layer/build.sh          # dist/index.html -> dist/dispatch-shift.html
-```
-
-On Windows PowerShell, which has no `bash`, run it from `locomotive-dispatch\`. Both scripts
-also take a built page and an output path, e.g. `...\build.ps1 CaptiveFleetDispatch.html out.html`.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\shift-layer\build.ps1
-```
-
-* **★ Priorities**, the right panel's default tab, lists every tactical action plus the strategic
-  transfers in three tiers.
-  * **Act now:** 0 on hand, cover the hub can't provide, or an overdue inspection.
-  * **Today:** a shortage the hub can cover, a re-task, a dead unit to route, or an inspection due
-    within 2 days.
-  * **Plan ahead:** a later inspection, a shared-pool member, or a hub transfer.
-
-  Each card gives the reason and a **Best fix**, with one-click apply:
-  * a shortage deadheads the specific spare units of the right family from the donors in the
-    cover plan;
-  * a re-task assigns the unit in place;
-  * an inspection opens the swap editor pre-filled;
-  * a dead unit or a transfer logs a plan.
+* **Tiers.**
+  * **Act now:** 0 on hand, a shortage the hub can't cover, a hub no other hub can supply, or an
+    overdue inspection.
+  * **Today:** a shortage the hub can cover, a re-task, a dead unit to route, a hub transfer, or an
+    inspection due within 2 days (`DUE_TODAY_DAYS`).
+  * **Plan ahead:** a later inspection, or a shared-pool member (its pool's shortage sits on the
+    primary's card).
+* **Best fix, one click.** Fixes go through the app's own events and action-plan store, so they are
+  saved, counted in the "N manual" chip and carried in the handoff file like any other change.
+  * A shortage covered in hub deadheads named units: at each donor in the hub cover plan, spares of
+    the needed family first. A unit is never proposed twice, nor one already deadheaded or
+    assigned. A confirm step lets the dispatcher untick units and add an ETA and train.
+  * A re-task assigns the unit where it sits.
+  * An inspection opens the swap editor with the unit going to the shop.
+  * A dead unit or a hub transfer takes a logged plan.
 
   Each card also has **Map**, **Adjust plan** (opens the location in the Captive Plan editor),
-  **Note** and **✓ Done**. The "Queue by hub" tab is the original queue.
-* **My desk** filters to the network, a region or a hub. It is stored in `cn-dispatch.desk.v1`.
-* **Attention on map**: each hub badge shows its open count, coloured by the hub's most urgent tier.
-  Clicking a badge filters to that hub. Act-now locations pulse. The toggle is
-  `cn-dispatch.map-attention.v1`.
+  **Note** and **✓ Done**. Notes and done flags are the usual action plans (`short:`, `insp:`,
+  `retask:`, `dead:`, `xfer:` keys), so they show in the queue and Actions Required too.
+* **My desk** filters the panel to the network, a region or one hub.
+* **Attention on map.** A badge per hub shows its open count, coloured by its most urgent tier;
+  clicking it filters to that hub. Act-now locations pulse. The toggle sits top right on the map.
 * The panel footer lists the **captive plan edits in effect** against the built-in plan.
-* **Shift turnover**: the header chip **Start shift ▸** becomes **Hand over ▸** during a shift.
-  * The handover covers:
-    * network state;
-    * moves made this shift, read from the `at` timestamps of assignments, deadheads, swaps
-      and consists;
-    * items in progress, with their notes;
-    * Act-now items nobody has addressed;
-    * plan edits;
-    * the dispatcher's note.
-  * **Copy text** puts it on the clipboard.
-  * **Export handoff file** writes the turnover into the session file's `note`. The note field is
-    a one-line input, so line breaks are stored as U+2028.
-  * When the next dispatcher imports the file, the turnover shows at the top of ★ Priorities
-    until they acknowledge it.
-  * The shift is kept in `cn-dispatch.shift.v1` and the received turnover in
-    `cn-dispatch.turnover-in.v1`. Both are per browser; only the handoff file carries the
-    turnover between people.
+* **Shift turnover.** The header chip **Start shift** becomes **Hand over** during a shift.
+  * The handover text lists the network state, the moves made this shift (from the `at` timestamps
+    of assignments, deadheads, swap plans and consists), items marked done, items in progress with
+    their notes, Act-now items nobody has addressed (first 15), the plan edits and the dispatcher's
+    note.
+  * **Copy text** puts it on the clipboard for email or Teams.
+  * **Export handoff file** writes the usual session file with the turnover as its `note` and `by`
+    (no new bundle fields, so older builds still import it and show the note).
+  * Importing that file shows the turnover at the top of ★ Priorities until the next dispatcher
+    acknowledges it, then offers to start their shift.
 
-To make it a proper module, move `shift.js` to `src/ui/shift.js` and start it from `app.js`.
-Replace the polling `tick()` with `on('assign' | 'plans' | 'plan' | 'snapshot', render)`, move the
-CSS to `src/styles/`, and add an e2e script.
+Per-browser keys (not in the handoff file): `cn-dispatch.shift.v1` (open shift),
+`cn-dispatch.turnover-in.v1` (received turnover), `cn-dispatch.desk.v1`,
+`cn-dispatch.prio-pane.v1`, `cn-dispatch.map-attention.v1`, `cn-dispatch.last-by`
+(`ui/shiftStore.js`). Below 1400 px wide the header colour legend is hidden to make room for the
+shift chip; the Map layers list keys the same symbols.
+
+Tests: `tests/unit/priorities.test.js` (tiers, cover units, plan state, plan edits, turnover text)
+and `tests/e2e/shift.mjs` (every fix, desk filter, badges, plan jump, handover, import in a
+second browser). `parity.mjs` opens on the Queue tab with badges off (both noted there).
 
 ## CN rail network layer
 

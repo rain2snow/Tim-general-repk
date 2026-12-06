@@ -12,6 +12,7 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+import { launchOptions } from './launch.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_ = pathToFileURL(path.join(root, 'dist/index.html')).href;
 const shots = process.argv[2];
@@ -26,7 +27,7 @@ const DEST = 'HALIFAX|NS';
 const [U1, U2, U3] = counted(T);
 const JOB = T.trains[0].ids.join(' / ');
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(launchOptions());
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 950 }, acceptDownloads: true })).newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));

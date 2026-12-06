@@ -6,5 +6,6 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig({
   plugins: [viteSingleFile()],
   build: { target: 'es2019', chunkSizeWarningLimit: 4000 },
-  test: { include: ['tests/unit/**/*.test.js'], environment: 'node' },
+  // The baked snapshot's day counts were computed in UTC; pin it so the byte-identity tests pass on any machine.
+  test: { include: ['tests/unit/**/*.test.js'], environment: 'node', env: { TZ: 'UTC' } },
 });

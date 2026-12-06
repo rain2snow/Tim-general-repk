@@ -13,17 +13,21 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+import { launchOptions } from './launch.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_ = pathToFileURL(path.join(root, 'dist/index.html')).href;
 const shots = process.argv[2];
 let failures = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) failures++; };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(launchOptions());
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 950 }, acceptDownloads: true })).newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.route('**/*', (r) => { const u = r.request().url(); return u.startsWith('file:') || u.startsWith('data:') ? r.continue() : r.fulfill({ status: 404, body: '' }); });
+// The rebuild opens the right panel on ★ Priorities; this script clicks the hub queue, so open on
+// that tab (the original page ignores the key).
+await page.addInitScript(() => { try { localStorage.setItem('cn-dispatch.prio-pane.v1', '"queue"'); } catch { /* ignore */ } });
 const load = async () => { await page.goto(URL_); await page.waitForFunction(() => document.getElementById('c-all').textContent !== '0'); };
 const station = (k) => page.evaluate((key) => { const s = window.dispatchApp.app.stationsByKey[key]; return { have: s.have, inbound: (s.inbound || []).map((d) => [d.loco, d.swap || '']) }; }, k);
 const swaps = () => page.evaluate(() => window.dispatchApp.app.swaps);

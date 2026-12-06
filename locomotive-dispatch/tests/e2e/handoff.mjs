@@ -11,6 +11,7 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+import { launchOptions } from './launch.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_ = pathToFileURL(path.join(root, 'dist/index.html')).href;
 const shots = process.argv[2];
@@ -21,7 +22,7 @@ const snap = JSON.parse(readFileSync(path.join(root, 'data/snapshot.json'), 'utf
 const avail = snap.fleet.filter((f) => f.desig === 'Available' && !f.hhp && !/^(YBU|HBU|CALF)/.test(f.model) && f.home !== 'HALIFAX|NS' && f.k !== 'HALIFAX|NS');
 const [UNIT_A, UNIT_B] = [avail[0].loco, avail[1].loco];
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(launchOptions());
 async function dispatcher() {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 }, acceptDownloads: true });
   const page = await ctx.newPage();

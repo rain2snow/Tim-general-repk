@@ -22,7 +22,7 @@ const SOURCE = { 'built-in': 'built into the app', upload: 'from an STP upload �
 
 export function initSession() {
   byId('reloadbtn').addEventListener('click', refresh);
-  byId('ho-export').addEventListener('click', exportSession);
+  byId('ho-export').addEventListener('click', () => exportSession());
   byId('ho-import').addEventListener('click', () => byId('ho-file').click());
   byId('ho-file').addEventListener('change', (e) => { readImport(e.target.files[0]); e.target.value = ''; });
   byId('snapinfo').addEventListener('click', (e) => {
@@ -63,9 +63,10 @@ function summaryList(sum) {
   return parts.map(esc).join(' · ');
 }
 
-function exportSession() {
+/** Download the session file. `by` / `note` default to the overlay's fields (the shift handover passes its own). */
+export function exportSession({ by = byId('ho-by').value, note = byId('ho-note').value } = {}) {
   const sess = currentSession();
-  const b = buildBundle({ ...sess, snapshot: byId('ho-snap').checked ? sess.snapshot : null, by: byId('ho-by').value, note: byId('ho-note').value });
+  const b = buildBundle({ ...sess, snapshot: byId('ho-snap').checked ? sess.snapshot : null, by, note });
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '').replace(/^(\d{8})(\d{4})$/, '$1-$2');
   downloadText(JSON.stringify(b), `dispatch-session_${b.snapshot ? b.snapshot.meta.snapshot + '_' : ''}${stamp}.json`, 'application/json');
 }
@@ -127,6 +128,7 @@ export function applyImport(bundle, mode = 'replace') {
 
   setData(analyzeWithPlan());
   emit('plan'); emit('assign'); emit('snapshot'); emit('plans');
+  emit('import', bundle);
   pending = null;
   const sum = summarizeBundle(buildBundle(currentSession()), app.reference.plan);
   byId('ho-preview').innerHTML = `<div class="ho-ok">✓ Session applied (${mode}) — ${summaryList(sum)}</div>`;

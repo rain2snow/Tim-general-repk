@@ -39,6 +39,14 @@ export function initPlanView(c) {
   on('plan', () => { draft = null; });   // active plan replaced (apply / import): rebuild the draft from it
 }
 
+/** Open the Captive Plan tab with location `k` selected (filters cleared so it is listed). */
+export function openPlanLocation(k) {
+  sel = k; ui.q = ''; ui.region = ''; ui.onlyEdited = false; ui.adding = false;
+  showView('plan');
+  const row = document.querySelector(`#pl-table tr[data-k="${CSS.escape(k)}"]`);
+  if (row) row.scrollIntoView({ block: 'center' });
+}
+
 /** Called when the tab opens. */
 export function buildPlanView() {
   ensureDraft();
