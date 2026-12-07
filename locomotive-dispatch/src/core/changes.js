@@ -154,7 +154,6 @@ export function describeOp(op, prev, ctx = {}) {
       if (key.endsWith(':done')) return value === '1' ? `Marked done: ${what}` : `Reopened: ${what}`;
       return value ? `Plan note on ${what}: ${clip(value)}` : `Cleared plan note on ${what}`;
     }
-    default: return `${coll} ${key} changed`;
   }
 }
 
@@ -175,7 +174,7 @@ export function describeOps(ops, prev, ctx = {}, max = 200) {
   const out = lines.map((x) => {
     if (typeof x === 'string') return x;
     const line = describeOp({ ...x.op, key: x.locos.join(', ') }, prev, ctx);
-    return x.op.value ? line : line.replace('Cancelled deadhead ', x.locos.length > 1 ? 'Cancelled deadheads ' : 'Cancelled deadhead ');
+    return x.op.value || x.locos.length === 1 ? line : line.replace('Cancelled deadhead ', 'Cancelled deadheads ');
   });
   return out.length > max ? [...out.slice(0, max - 1), `…and ${out.length - max + 1} more changes`] : out;
 }
