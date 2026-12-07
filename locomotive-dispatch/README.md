@@ -61,7 +61,8 @@ src/
     planEdit.js               captive-plan editing: derivations, day-of-week, train re-homing, diff
     planning.js               donors, re-task candidates, loco index
     queue.js                  console action queue
-    priorities.js             ranked priorities + best fix, plan-edit lines, shift moves, turnover text
+    priorities.js             ranked priorities + best fix, plan-edit lines, turnover text
+    changes.js                shared dispatcher state: diff / apply per-key ops, change-log lines (browser + server)
     actionsRequired.js        Actions Required worklists + CSV
     balance.js                dashboard KPIs, region/zone tree + CSV
     fleet.js, offplan.js      fleet status partition; off-plan train assignments
@@ -74,15 +75,19 @@ src/
     map/                      Leaflet map, basemap probing, popups
     console/                  layer toggles, tiles/counts, demand toggle, queue, ★ Priorities, panels
     shift.js, shiftStore.js   shift chip, handover / turnover, per-browser shift settings
+    sharedState.js            hosted sync of dispatcher changes; this browser's change log
+    changeLog.js              Fleet tab Change log panel
     views/                    navigation, dashboard/, fleet, actions required, off-plan
     search.js, loader.js      loco search; STP CSV upload
   styles/                   original stylesheet split by feature (import order = cascade order)
   main.js                   entry: styles + data -> startApp()
+functions/                  Cloudflare Pages Functions (hosted console): login, api/snapshot, api/state, api/log
 scripts/analyze-csv.mjs     CLI re-bake of data/snapshot.json
 scripts/network/            PDF -> data/cn-network.json build (Python) + corridor names
 tests/unit/                 Vitest: engine regression against the real snapshot + rules + planning
 tests/e2e/parity.mjs        Playwright: original vs rebuilt, every view, popups, exports, uploads
-tests/e2e/*.mjs             Playwright feature scripts (plan editor, theme, assign, handoff, ops, swaps, shift, mobile)
+tests/e2e/*.mjs             Playwright feature scripts (plan editor, theme, assign, handoff, ops, swaps, shift, mobile,
+                            shared, shared-state); pages.mjs runs the Pages Functions over an in-memory KV
 ```
 
 **Dependency direction:** `ui -> core`, never the reverse. Everything in `core/` is testable without
@@ -125,6 +130,10 @@ the switch back.
 
 **⇅ Data & handoff** in the header opens one dialog for both data and handoffs.
 
+On the hosted console every change is already saved for everyone (see
+[Shared dispatcher state and change log](#shared-dispatcher-state-and-change-log)). There a session
+file is for an offline handoff or a backup, and the dialog shows the sync status above the export.
+
 **Update snapshot.** Drop a new STP export here, as before. An uploaded snapshot is now saved in
 this browser, so it survives a reload. The dialog shows where the current snapshot came from
 (built in, uploaded, imported or shared) and offers to go back to the built-in one.
@@ -148,6 +157,9 @@ contains. It warns if the snapshot is older than yours. Then pick one:
 * **Replace** — take that session exactly. Use this for a handoff.
 * **Merge** — keep your assignments, deadheads, consists, swap plans and action plans, add theirs (theirs win on conflicts), and
   use their plan and snapshot if they have them.
+
+On the hosted console an import applies for everyone: the preview says so and the button reads
+**Apply for everyone**. Theme, demand day and the file's snapshot still apply to your browser only.
 
 After applying, the whole console re-analyses, and everything persists across reloads, except the
 demand day: like the toggle itself, it applies to the current visit. A file that isn't a session (for example a captive-plan export) is rejected with a
@@ -381,10 +393,12 @@ The logic is `core/priorities.js` (pure, unit-tested); the panel and map badges 
   clicking it filters to that hub. Act-now locations pulse. The toggle sits top right on the map.
 * The panel footer lists the **captive plan edits in effect** against the built-in plan.
 * **Shift turnover.** The header chip **Start shift** becomes **Hand over** during a shift.
-  * The handover text lists the network state, the moves made this shift (from the `at` timestamps
-    of assignments, deadheads, swap plans and consists), items marked done, items in progress with
-    their notes, Act-now items nobody has addressed (first 15), the plan edits and the dispatcher's
-    note.
+  * The handover text lists the network state, the moves made this shift, items marked done, items
+    in progress with their notes, Act-now items nobody has addressed (first 15), the plan edits and
+    the dispatcher's note.
+  * The moves are the change-log entries since the shift started, so cancellations, releases, note
+    edits and done flags are in it too. On the hosted console they come from every dispatcher, and
+    another dispatcher's carry their name. Opened from disk they are this browser's.
   * **Copy text** puts it on the clipboard for email or Teams.
   * **Export handoff file** writes the usual session file with the turnover as its `note` and `by`
     (no new bundle fields, so older builds still import it and show the note).
@@ -439,8 +453,10 @@ browser, so everyone who signs in gets it.
   shared, the browser's own and the built-in snapshot is used; on a tie shared beats the browser's
   copy, which beats built-in. A browser copy that lost is cleared.
 * **Use the built-in snapshot** deletes the shared copy too, so it is for everyone.
-* Session imports stay in the browser that imported them. Opened from disk or emailed there is no
+* A snapshot inside an imported session file stays in the browser that imported it. The dispatcher
+  changes in the file are shared (see the next section). Opened from disk or emailed there is no
   server, and the console works as before.
+* An upload and a revert are written to the change log.
 * The login middleware covers `api/snapshot`. KV is eventually consistent, so another region can
   see the previous copy for up to about a minute.
 
@@ -452,6 +468,97 @@ uploader's browser.
 `tests/e2e/shared.mjs` runs the real middleware and function in Node over an in-memory KV: one
 browser uploads, a second one gets it on reload, a revert clears it for everyone, and the API
 refuses a request without the login.
+
+## Shared dispatcher state and change log
+
+On the hosted console every dispatcher change is saved on the server for everyone who signs in:
+captive-plan edits, manual assignments, deadheads, consists, swap plans, action-plan notes and done
+flags. Theme, demand day, the shift and the desk filter stay per browser. Every change is also
+written to a change log: who, when and what.
+
+**How a change travels.** About 1.2 s after anything changes, `ui/sharedState.js` compares the
+shared part of the session with the last copy it synced. A burst of typing counts as one change.
+A sync starts at most 5 s after the first change of a burst.
+
+1. Each changed key becomes an op, `{ coll, key, value }` (`core/changes.js`). For example, a
+   new assignment of 5432 is `{ coll: 'assignments', key: '5432', value: { k, note, at } }`, and
+   `value: null` deletes. The plan is one op.
+2. The ops' lines go into this browser's change log (`cn-dispatch.change-log.v1`, the last 5,000
+   entries). This happens on the hosted console and opened from disk.
+3. Hosted, the browser sends `PATCH api/state { by, ops, lines }`. The function applies the ops
+   with the same `core/changes.js`, bumps `rev` and stores one log entry.
+4. The answer carries the whole state. Changes from other dispatchers are merged under this
+   browser's unsent ones and shown.
+
+Every mutation path goes through this diff: popups, the queue, ★ Priorities fixes, the plan editor,
+session imports, Clear all. None of them calls the sync itself.
+
+**Getting other dispatchers' changes.** The console asks `GET api/state?since=<rev>` every 30 s
+and when the tab comes back into view. The server answers 204 when nothing changed. A change that
+arrives while you type in a text field, or while a dialog or map popup is open, waits until you
+finish. A captive-plan change also waits while the plan editor has unapplied edits. The view you
+are on stays open.
+
+**Opening the console.** The console fetches the shared state together with the shared snapshot,
+5 s at most for both. The shared state wins over the browser's copy. Changes this browser made
+that never reached the server are kept and sent: the browser keeps its last synced copy
+(`cn-dispatch.sync-base.v1`). A change made just before a reload or while offline is not lost. The
+first browser to open the upgraded console with nothing shared sends its own changes as the start.
+
+**Status.** **⇅ Data & handoff** shows "Changes shared with everyone · last sync 10:42". When the
+server can't be reached it warns, the ⇅ button gets an amber dot, and changes stay in the browser
+and are sent on the next poll. Opened from disk there is no server, the console behaves as before,
+and the local change log still records every change.
+
+**Who.** A change is credited to the open shift's name, else the last name used to start a shift
+in this browser, else "unknown".
+
+**Change log panel.** The Fleet tab's **Change log** panel lists time, who and the change, newest
+first. Filter by day (empty: yesterday and today) and by dispatcher, and **Export CSV**. Hosted, it
+reads `api/log` (everyone). Opened from disk, or when the server can't be reached, it shows this
+browser's log. The shift turnover's moves come from the same log.
+
+Example lines: "Assigned 5432 to EDMONTON, AB · cover A461", "Released 5432", "Undid assignment of
+5432", "Deadhead 5432, 5433 → HINTON, AB ETA 12/08 06:00", "Cancelled deadhead 5432", "Swap plan
+W2: …", "Dissolved consist C1", "Plan note on shortage at EDMONTON, AB: send 2 SD40", "Marked done:
+inspection of 5432 at HINTON, AB", "Captive plan edited (1 location: BRANTFORD, ON changed)",
+"Captive plan reset to built-in", "Snapshot 2026-12-01 uploaded (2,397 units)".
+
+**Storage (KV binding `DISPATCH_KV`, the same namespace as the snapshot).**
+
+| Key | Contents |
+|---|---|
+| `state` | `{ rev, savedAt, by, state }`, metadata `{ rev }` so `?since` needs no parse. `state` = `{ plan, assignments, deadheads, consists, swaps, actionPlans }`, every collection keyed (consists and swaps by id) |
+| `log:<ISO time>:<rev>:<id>` | `{ at, by, rev, lines }`, one key per change, never rewritten. Kept in the key's metadata when it fits in 1 KB, so a day's log is one list call |
+
+`GET api/log?from=YYYY-MM-DD&to=YYYY-MM-DD` lists the log by UTC day (default yesterday and today,
+31 days at most). The login middleware covers both functions. A PATCH with an unknown collection or
+a malformed op gets 400, and a body over 512 KB gets 413.
+
+**Limits.**
+
+* KV has no compare-and-swap. Two PATCHes at the same instant can lose one op. Ops are per key
+  (one unit, one consist, one note), so the window is small. Two dispatchers editing the same key
+  between polls: the later save wins.
+* Two dispatchers who create a consist or swap plan between polls can pick the same id (C3, W3).
+  The later save replaces the earlier one.
+* KV is eventually consistent: another region can see an older state for up to about a minute.
+* The Workers Free plan allows 1,000 KV writes and 1,000 list operations a day. Each sync is 2
+  writes (the state and its log entry). Opening the Change log panel or a handover costs one list
+  per UTC day shown, cached for a minute. A busy team that reaches the limit needs Workers Paid.
+* A PATCH costs about 2 ms of CPU on a 200 KB state (measured in Node), within the free plan's
+  10 ms.
+
+**Setup.** Nothing beyond the [shared snapshot](#shared-snapshot-hosted-console) setup: the same
+`DISPATCH_KV` binding.
+
+Tests: `tests/unit/changes.test.js` (shape round trip, diff and apply, idempotent apply,
+validation, log lines), `tests/unit/stateApi.test.js` (both functions over an in-memory KV: revs,
+204, two writes per change, log-only PATCH, metadata and value entries, paging, bad input) and
+`tests/e2e/shared-state.mjs`. In that script dispatcher A assigns, deadheads, types a queue note and
+edits the plan. Dispatcher B, in a second browser, gets it all on load, then A's next changes from the
+poll without reloading. B's change reaches A, both change logs and A's turnover show who did what,
+a session import propagates, and a change made just before a reload is still sent.
 
 ## CN rail network layer
 

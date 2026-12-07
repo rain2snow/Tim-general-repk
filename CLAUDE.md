@@ -13,8 +13,8 @@ before changing a feature.
 npm install
 npm run dev          # Vite dev server
 npm run build        # -> dist/index.html (single file, vite-plugin-singlefile)
-npm test             # Vitest unit tests (156 at last count), pinned to TZ=UTC in vite.config.js
-npm run test:e2e     # builds, then 10 Playwright scripts (parity, plan-editor, theme, assign, handoff, ops, swaps, shift, mobile, shared)
+npm test             # Vitest unit tests (184 at last count), pinned to TZ=UTC in vite.config.js
+npm run test:e2e     # builds, then 11 Playwright scripts (parity, plan-editor, theme, assign, handoff, ops, swaps, shift, mobile, shared, shared-state)
 npm run analyze -- path/to/STP_Locomotives.csv   # re-bake data/snapshot.json from an STP export
 ```
 
@@ -52,7 +52,7 @@ stub all network requests and accept an optional screenshot directory:
 * **Wiring:**
   * `src/ui/app.js` is the composition root.
   * Modules talk through the `app` object and an event bus in `src/ui/state.js` (`on`/`emit`
-    with `'plans' | 'plan' | 'assign' | 'snapshot' | 'data' | 'import' | 'turnover' | 'priorities'`).
+    with `'plans' | 'plan' | 'assign' | 'snapshot' | 'data' | 'import' | 'turnover' | 'priorities' | 'sync'`).
   * Popups raise bubbling CustomEvents (`dispatch:assign`, `dispatch:deadhead`,
     `dispatch:consist`, `dispatch:swap`), which `app.js` handles.
 * **Engine:** `analyze(stpRows, plan, base2home, options)` in `core/analyze.js`.
@@ -89,7 +89,9 @@ stub all network requests and accept an optional screenshot directory:
 
 All of it is saved in localStorage and travels in the session handoff file
 (`core/session.js`: `{app:'cn-locomotive-dispatch', kind:'session', version:1, ...}`). An import
-can **replace** the current session or **merge** with it.
+can **replace** the current session or **merge** with it. On the hosted console all of it except
+theme, demand day and snapshot is also shared through `api/state` (feature 15); localStorage is
+then the offline copy.
 
 | Key | Contents |
 |---|---|
@@ -101,6 +103,8 @@ can **replace** the current session or **merge** with it.
 | `cn-dispatch.consists.v1` | `[{ id:'C1', name, k, job, units:[lead first], note }]` |
 | `cn-dispatch.swaps.v1` | `[{ id:'W1', hub, point, base, toHub:[], toPoint:[], eta, note }]` swap plans |
 | action-plan keys `dead:/short:/insp:/retask:/xfer:` | dispatcher plan text, plus `:done` flags |
+| `cn-dispatch.change-log.v1` | this browser's change log `[{ at, by, lines }]`, last 5,000 entries (per browser) |
+| `cn-dispatch.sync-base.v1` | hosted: `{ rev, state }` last synced shared state, so unsent changes survive a reload (per browser) |
 
 When adding dispatcher state, wire up all of the following:
 
@@ -108,6 +112,9 @@ When adding dispatcher state, wire up all of the following:
 * `analyzeWithPlan` in `app.js`;
 * `manualCount()` (the "N manual" header chip);
 * `currentSession()`;
+* `toShared` / `fromShared` / `MAP_COLLS` and `opError` in `core/changes.js` (a keyed map per
+  collection), `describeOp` for its change-log line, and `setLocal` in `ui/sharedState.js`, or the
+  new state is neither shared on the hosted console nor logged;
 * in `core/session.js`: `buildBundle`, `parseBundle` validation, `summarizeBundle` and
   `combineSessions` (merge keeps each unit in one place, and incoming wins);
 * `applyImport` in `ui/session.js`;
@@ -159,6 +166,27 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
     browser / built-in wins; reverting to built-in deletes the shared copy. `tests/e2e/shared.mjs`
     serves dist over a local server that runs the real Pages Functions with an in-memory KV.
 
+15. **Shared dispatcher state and change log.**
+    * `core/changes.js` (pure, also bundled into the function): `toShared` / `fromShared` convert
+      `currentSession()` to `{ plan, assignments, deadheads, consists, swaps, actionPlans }`, every
+      collection a keyed map (consists and swaps by id). `diffState` gives one op
+      `{ coll, key, value }` per changed key (`value: null` deletes), `applyOps` is idempotent,
+      `describeOps` writes the log lines.
+    * `ui/sharedState.js` diffs about 1.2 s after any `'assign' | 'plans' | 'plan' | 'import' |
+      'snapshot'` event (5 s at most; typing holds it back), so no mutation path calls the sync. It
+      logs locally, then, hosted, `PATCH api/state`. Pull: every 30 s and on tab visible, `?since=rev`.
+      Remote changes merge under unsent local ones and wait while a text field, dialog, map popup or
+      dirty plan draft is open (`editing()`, `hasUnsavedPlanEdits`). Adopting re-renders and keeps
+      the current view; it does not echo because the next diff is empty.
+    * `functions/api/state.js`: KV `state` = `{ rev, savedAt, by, state }` (metadata `{ rev }`), one
+      `log:<ISO>:<rev>:<id>` key per PATCH (entry in metadata when ≤ 1 KB). `functions/api/log.js` lists
+      by UTC day. No compare-and-swap: a same-instant PATCH can lose one op (documented, per-key ops
+      keep it small). 2 KV writes per sync.
+    * Fleet tab **Change log** panel (`ui/changeLog.js`), and the turnover's moves come from the log
+      (`loadChangeLog`); `shiftMoves` is gone.
+    * `tests/e2e/pages.mjs` serves all functions for `shared.mjs` and `shared-state.mjs` (two
+      dispatchers, real 30 s poll, about 45 s).
+
 ## Gotchas learned
 
 * Leaflet closes a popup when a click's target gets detached from the DOM during the click
@@ -180,6 +208,9 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
   hides below 1400 px.
 * On a Windows checkout Git converts line endings to CRLF. Patch scripts must match CRLF or
   normalise first.
+* `setData()` re-renders and closes map popups. The shared-state sync only adopts remote changes
+  when `editing()` is false; an e2e script that waits for a poll must not leave a popup open or a
+  text field focused.
 
 ## Working conventions
 
