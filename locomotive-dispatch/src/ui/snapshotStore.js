@@ -45,13 +45,14 @@ export async function fetchSharedSnapshot(ms = 5000) {
   } catch { return null; } finally { clearTimeout(timer); }
 }
 
-/** @returns true when saved for everyone, false when it could not be, null when not hosted */
+/** @returns true when saved for everyone, null when not hosted, else why it failed (e.g. 'HTTP 503') */
 export async function publishSnapshot(data) {
   if (!hosted()) return null;
   try {
-    const res = await fetch(API, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meta: data.meta, fleet: data.fleet }) });
-    return res.ok;
-  } catch { return false; }
+    const body = JSON.stringify({ source: 'upload', savedAt: new Date().toISOString(), meta: data.meta, fleet: data.fleet });
+    const res = await fetch(API, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body });
+    return res.ok || `HTTP ${res.status}`;
+  } catch (err) { return err.message || 'network error'; }
 }
 
 export async function unpublishSnapshot() {

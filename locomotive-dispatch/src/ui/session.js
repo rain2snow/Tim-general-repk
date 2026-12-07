@@ -19,7 +19,8 @@ let pending = null;   // parsed bundle awaiting "Apply"
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const SOURCE = { 'built-in': 'built into the app', upload: 'from an STP upload · saved in this browser', import: 'from a session import · saved in this browser', shared: 'from an STP upload · shared with everyone' };
-const SHARED = { true: ' · shared with everyone', false: ' <span class="ho-warn">— could not be shared with everyone; only this browser has it</span>' };
+const shared = (s) => (s === true ? ' · shared with everyone'
+  : typeof s === 'string' ? ` <span class="ho-warn">— could not be shared with everyone (${esc(s)}); only this browser has it</span>` : '');
 
 export function initSession() {
   byId('reloadbtn').addEventListener('click', refresh);
@@ -47,7 +48,7 @@ function refresh() {
   byId('ho-snapdate').textContent = `${formatSnapshotLabel(app.data.meta.snapshot)} · ${app.data.fleet.length.toLocaleString()} units`;
   byId('ho-summary').innerHTML = `<b>This session:</b> ${summaryList(sum)}`;
   byId('snapinfo').innerHTML = `Current snapshot <b>${esc(formatSnapshotLabel(app.data.meta.snapshot))}</b> — ${esc(SOURCE[app.snapshotSource] || app.snapshotSource)}` +
-    (app.snapshotSource === 'upload' ? SHARED[app.snapshotShared] || '' : '') +
+    (app.snapshotSource === 'upload' ? shared(app.snapshotShared) : '') +
     (app.snapshotSource !== 'built-in' ? ` <button type="button" class="ho-link" data-act="revert-snap">use the built-in snapshot (${esc(formatSnapshotLabel(app.builtinSnapshot.meta.snapshot))})</button>` : '') +
     (app.snapshotSource !== 'built-in' && app.snapshotSaved === false ? ' <span class="ho-warn">— too large to save in this browser; it lasts until you close the page</span>' : '');
 }
