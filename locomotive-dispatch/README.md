@@ -39,7 +39,7 @@ expected values are pinned to a frozen copy of the 2026-09-23 snapshot
 The e2e parity test runs the original console on the *current* snapshot (its embedded data swapped
 in), so it compares code rather than data.
 
-Users can still load a newer export at runtime with **⇅ Data & handoff → Update snapshot**. Analysis runs in the browser and nothing is uploaded.
+Users can still load a newer export at runtime with **⇅ Data & handoff → Update snapshot**. Analysis runs in the browser. On the hosted console the analysed export is also saved for everyone (see [Shared snapshot](#shared-snapshot-hosted-console)).
 
 ## Layout
 
@@ -127,7 +127,7 @@ the switch back.
 
 **Update snapshot.** Drop a new STP export here, as before. An uploaded snapshot is now saved in
 this browser, so it survives a reload. The dialog shows where the current snapshot came from
-(built in, uploaded or imported) and offers to go back to the built-in one.
+(built in, uploaded, imported or shared) and offers to go back to the built-in one.
 
 **Export session file** writes everything you've changed into one JSON file. It's versioned
 (`kind: "session"`), and you can add your name and a note.
@@ -425,6 +425,33 @@ tablets). Above 1160 px the desktop three-panel layout is unchanged. The rules l
 `tests/e2e/mobile.mjs` checks an iPhone 13 (portrait and landscape) and an iPad: no sideways page
 scroll in any view, compact header, full-width panels, a station popup that opens by tap and fits,
 and a dashboard region that expands by tap.
+
+## Shared snapshot (hosted console)
+
+On the hosted console (Cloudflare Pages) an STP upload is saved on the server as well as in the
+browser, so everyone who signs in gets it.
+
+* **Upload**: the analysed snapshot goes to `PUT api/snapshot` (`functions/api/snapshot.js`), which
+  keeps one copy, `{ source, savedAt, meta, fleet }`, under the key `snapshot` in the KV namespace
+  bound as `DISPATCH_KV`. The last upload wins. The dialog says "shared with everyone", or warns
+  that only this browser has it when the save fails.
+* **Open**: the console fetches the shared copy before it starts (5 s at most). The newest of the
+  shared, the browser's own and the built-in snapshot is used; on a tie shared beats the browser's
+  copy, which beats built-in. A browser copy that lost is cleared.
+* **Use the built-in snapshot** deletes the shared copy too, so it is for everyone.
+* Session imports stay in the browser that imported them. Opened from disk or emailed there is no
+  server, and the console works as before.
+* The login middleware covers `api/snapshot`. KV is eventually consistent, so another region can
+  see the previous copy for up to about a minute.
+
+**Setup, once:** in the Cloudflare dashboard create a KV namespace (Storage & Databases → KV), then
+in the Pages project go to Settings → Bindings → Add → KV namespace, name it `DISPATCH_KV`, pick
+the namespace, and redeploy. Without the binding the API answers 503 and uploads stay in the
+uploader's browser.
+
+`tests/e2e/shared.mjs` runs the real middleware and function in Node over an in-memory KV: one
+browser uploads, a second one gets it on reload, a revert clears it for everyone, and the API
+refuses a request without the login.
 
 ## CN rail network layer
 

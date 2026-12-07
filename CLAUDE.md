@@ -14,7 +14,7 @@ npm install
 npm run dev          # Vite dev server
 npm run build        # -> dist/index.html (single file, vite-plugin-singlefile)
 npm test             # Vitest unit tests (156 at last count), pinned to TZ=UTC in vite.config.js
-npm run test:e2e     # builds, then 9 Playwright scripts (parity, plan-editor, theme, assign, handoff, ops, swaps, shift, mobile)
+npm run test:e2e     # builds, then 10 Playwright scripts (parity, plan-editor, theme, assign, handoff, ops, swaps, shift, mobile, shared)
 npm run analyze -- path/to/STP_Locomotives.csv   # re-bake data/snapshot.json from an STP export
 ```
 
@@ -96,7 +96,7 @@ can **replace** the current session or **merge** with it.
 | `cn-dispatch.theme` | light / dark |
 | `cn-dispatch.captive-plan.v1` | edited captive plan (incl. `meta.base2home_overrides` train re-homing) |
 | `cn-dispatch.assignments.v1` | `{ loco: { k, note, at } }` manual assignments (`k: ''` = released) |
-| `cn-dispatch.snapshot.v1` | uploaded / imported snapshot |
+| `cn-dispatch.snapshot.v1` | uploaded / imported snapshot (hosted: an upload is also shared, see feature 14) |
 | `cn-dispatch.deadheads.v1` | `{ loco: { to, eta, note, at } }` planned deadheads |
 | `cn-dispatch.consists.v1` | `[{ id:'C1', name, k, job, units:[lead first], note }]` |
 | `cn-dispatch.swaps.v1` | `[{ id:'W1', hub, point, base, toHub:[], toPoint:[], eta, note }]` swap plans |
@@ -152,6 +152,12 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
     panels that lie over the map (full width ≤720 px, side sheets above), count-only hub badges,
     a 4-column dashboard tree and bottom-sheet dialogs. `tests/e2e/mobile.mjs` covers phone
     portrait, phone landscape and iPad.
+
+14. **Shared snapshot on the hosted console.** An STP upload is also `PUT` to `functions/api/snapshot.js`
+    (KV binding `DISPATCH_KV`, one key), and `main.js` fetches it before `startApp({ shared })`
+    on http(s) only, so file:// opens and the file:// e2e scripts are unchanged. Newest of shared /
+    browser / built-in wins; reverting to built-in deletes the shared copy. `tests/e2e/shared.mjs`
+    serves dist over a local server that runs the real Pages Functions with an in-memory KV.
 
 ## Gotchas learned
 

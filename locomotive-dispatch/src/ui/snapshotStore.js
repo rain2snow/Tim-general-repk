@@ -23,3 +23,38 @@ export function saveSnapshot(data, source) {
 export function clearSavedSnapshot() {
   try { localStorage.removeItem(KEY); } catch { /* ignore */ }
 }
+
+/*
+ * Shared snapshot: on the hosted console (Cloudflare Pages, functions/api/snapshot.js) an upload is
+ * also saved on the server, so everyone who opens the console gets it. Opened from disk there is
+ * no server and these do nothing.
+ */
+const API = 'api/snapshot';
+const hosted = () => typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
+
+/** The shared snapshot, or null (none saved, no server, or no answer within `ms`). */
+export async function fetchSharedSnapshot(ms = 5000) {
+  if (!hosted()) return null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const res = await fetch(API, { cache: 'no-store', signal: ctl.signal });
+    if (!res.ok) return null;
+    const v = await res.json();
+    return v && v.meta && Array.isArray(v.fleet) ? v : null;
+  } catch { return null; } finally { clearTimeout(timer); }
+}
+
+/** @returns true when saved for everyone, false when it could not be, null when not hosted */
+export async function publishSnapshot(data) {
+  if (!hosted()) return null;
+  try {
+    const res = await fetch(API, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meta: data.meta, fleet: data.fleet }) });
+    return res.ok;
+  } catch { return false; }
+}
+
+export async function unpublishSnapshot() {
+  if (!hosted()) return null;
+  try { return (await fetch(API, { method: 'DELETE' })).ok; } catch { return false; }
+}

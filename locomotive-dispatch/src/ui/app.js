@@ -28,7 +28,7 @@ import { loadAssignments, saveAssignments, assignOption } from './assignStore.js
 import { loadDeadheads, saveDeadheads, loadConsists, saveConsists, nextConsistId, loadSwaps, saveSwaps } from './opsStore.js';
 import { swapDeadheads, nextSwapId } from '../core/swaps.js';
 import { openSwapEditor } from './swapEditor.js';
-import { loadSavedSnapshot, saveSnapshot, clearSavedSnapshot } from './snapshotStore.js';
+import { loadSavedSnapshot, saveSnapshot, clearSavedSnapshot, publishSnapshot, unpublishSnapshot } from './snapshotStore.js';
 import { initSession } from './session.js';
 import { markerByKey } from './map/mapView.js';
 import { initPriorities } from './console/priorities.js';
@@ -213,6 +213,8 @@ function loadRows(rows) {
   app.snapshotNow = snapshotDateOf(data);
   app.snapshotSource = 'upload';
   app.snapshotSaved = saveSnapshot(data, 'upload');   // survives a reload
+  app.snapshotShared = undefined;
+  publishSnapshot(data).then((ok) => { app.snapshotShared = ok; emit('snapshot'); });   // everyone gets it (hosted only)
   setData(data);
   emit('snapshot');
 }
@@ -228,6 +230,8 @@ export function useSnapshot(snap, source = 'import') {
 /** Drop an uploaded / imported snapshot and go back to the one built into the app. */
 export function revertToBuiltinSnapshot() {
   clearSavedSnapshot();
+  unpublishSnapshot();   // for everyone (hosted only)
+  app.snapshotShared = undefined;
   app.rows = rowsFromFleet(app.builtinSnapshot.fleet);
   app.snapshotNow = snapshotDateOf(app.builtinSnapshot);
   app.snapshotSource = 'built-in';
@@ -249,7 +253,10 @@ export function currentSession() {
   };
 }
 
-export function startApp({ snapshot, reference, network, hubs }) {
+/**
+ * @param shared the snapshot saved on the server for everyone (hosted console only), or null.
+ */
+export function startApp({ snapshot, reference, network, hubs, shared = null }) {
   app.hubs = hubs || null;
   app.reference = reference;
   app.plan = reference.plan;
@@ -257,14 +264,22 @@ export function startApp({ snapshot, reference, network, hubs }) {
   app.rows = rowsFromFleet(snapshot.fleet);   // the snapshot can be re-analysed losslessly
   app.snapshotNow = snapshotDateOf(snapshot);
   app.snapshotSource = 'built-in';
-  // an uploaded / imported snapshot saved in this browser wins unless the built-in one is newer
+  // the newest snapshot wins: shared (uploaded by anyone), then saved in this browser, then built-in
   const savedSnap = loadSavedSnapshot();
-  if (savedSnap && String(savedSnap.meta.snapshot) >= String(snapshot.meta.snapshot)) {
+  const date = (s) => String(s.meta.snapshot);
+  const sharedWins = shared && date(shared) >= date(snapshot) && (!savedSnap || date(shared) >= date(savedSnap));
+  if (sharedWins) {
+    app.rows = rowsFromFleet(shared.fleet);
+    app.snapshotNow = snapshotDateOf(shared);
+    app.snapshotSource = 'shared';
+    app.snapshotSharedAt = shared.savedAt;
+  } else if (savedSnap && date(savedSnap) >= date(snapshot)) {
     app.rows = rowsFromFleet(savedSnap.fleet);
     app.snapshotNow = snapshotDateOf(savedSnap);
     app.snapshotSource = savedSnap.source || 'upload';
     app.snapshotSaved = true;
-  } else if (savedSnap) clearSavedSnapshot();
+  }
+  if (savedSnap && !app.snapshotSaved) clearSavedSnapshot();   // a newer one won
   app.assignments = loadAssignments();
   app.deadheads = loadDeadheads();
   app.consists = loadConsists();

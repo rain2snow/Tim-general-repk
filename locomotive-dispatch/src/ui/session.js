@@ -7,7 +7,7 @@ import { formatSnapshotLabel } from '../core/dates.js';
 import { esc } from '../core/html.js';
 import { ACTION_KEY_RE } from '../core/store.js';
 import { byId, downloadText } from './dom.js';
-import { app, emit } from './state.js';
+import { app, on, emit } from './state.js';
 import { savePlan, clearSavedPlan } from './planStore.js';
 import { saveAssignments } from './assignStore.js';
 import { saveDeadheads, saveConsists, saveSwaps } from './opsStore.js';
@@ -18,16 +18,18 @@ import { currentSession, useSnapshot, revertToBuiltinSnapshot, setData, analyzeW
 let pending = null;   // parsed bundle awaiting "Apply"
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const SOURCE = { 'built-in': 'built into the app', upload: 'from an STP upload · saved in this browser', import: 'from a session import · saved in this browser' };
+const SOURCE = { 'built-in': 'built into the app', upload: 'from an STP upload · saved in this browser', import: 'from a session import · saved in this browser', shared: 'from an STP upload · shared with everyone' };
+const SHARED = { true: ' · shared with everyone', false: ' <span class="ho-warn">— could not be shared with everyone; only this browser has it</span>' };
 
 export function initSession() {
   byId('reloadbtn').addEventListener('click', refresh);
   byId('ho-export').addEventListener('click', () => exportSession());
   byId('ho-import').addEventListener('click', () => byId('ho-file').click());
   byId('ho-file').addEventListener('change', (e) => { readImport(e.target.files[0]); e.target.value = ''; });
+  on('snapshot', () => { if (!byId('loader').classList.contains('hidden')) refresh(); });
   byId('snapinfo').addEventListener('click', (e) => {
     if (!e.target.closest('[data-act="revert-snap"]')) return;
-    if (!confirm('Go back to the snapshot built into the app? Your plan edits, assignments and action plans are kept.')) return;
+    if (!confirm('Go back to the snapshot built into the app? On the hosted console this is for everyone. Your plan edits, assignments and action plans are kept.')) return;
     revertToBuiltinSnapshot(); refresh();
   });
   byId('ho-preview').addEventListener('click', (e) => {
@@ -45,6 +47,7 @@ function refresh() {
   byId('ho-snapdate').textContent = `${formatSnapshotLabel(app.data.meta.snapshot)} · ${app.data.fleet.length.toLocaleString()} units`;
   byId('ho-summary').innerHTML = `<b>This session:</b> ${summaryList(sum)}`;
   byId('snapinfo').innerHTML = `Current snapshot <b>${esc(formatSnapshotLabel(app.data.meta.snapshot))}</b> — ${esc(SOURCE[app.snapshotSource] || app.snapshotSource)}` +
+    (app.snapshotSource === 'upload' ? SHARED[app.snapshotShared] || '' : '') +
     (app.snapshotSource !== 'built-in' ? ` <button type="button" class="ho-link" data-act="revert-snap">use the built-in snapshot (${esc(formatSnapshotLabel(app.builtinSnapshot.meta.snapshot))})</button>` : '') +
     (app.snapshotSource !== 'built-in' && app.snapshotSaved === false ? ' <span class="ho-warn">— too large to save in this browser; it lasts until you close the page</span>' : '');
 }
