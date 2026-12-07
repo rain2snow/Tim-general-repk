@@ -2,16 +2,20 @@
  * Shift turnover: "Start shift" / "Hand over" header chip. The handover writes a plain-text turnover
  * (core/priorities.js turnoverText) into the session file's `note` and exports it; importing that file
  * shows the turnover at the top of ★ Priorities until the next dispatcher acknowledges it.
+ * Its moves are the change-log entries since the shift started: every dispatcher's on the hosted
+ * console, this browser's otherwise.
  */
-import { turnoverText, shiftMoves } from '../core/priorities.js';
+import { turnoverText } from '../core/priorities.js';
 import { esc, escAttr } from '../core/html.js';
 import { byId } from './dom.js';
 import { app, on, emit } from './state.js';
 import { exportSession } from './session.js';
 import { currentPriorities, currentPlanEdits, place, hubName, deskLabel, setPane } from './console/priorities.js';
 import { loadShift, saveShift, loadInbox, saveInbox, loadLastBy, saveLastBy } from './shiftStore.js';
+import { localChangeLog, loadChangeLog, flushChanges } from './sharedState.js';
 
 let shift = null, chip = null;
+let moves = [];   // the open handover's moves: { at, text }
 
 const fmt = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -35,14 +39,15 @@ export function initShift() {
   renderChip();
 }
 
-const movesThisShift = () => shiftMoves(app, shift && shift.start, place);
+/** Change-log entries as turnover moves, oldest first; another dispatcher's carry their name. */
+const asMoves = (entries) => entries.flatMap((e) => e.lines.map((text) => ({ at: e.at, text: e.by && e.by !== shift.by ? `${text} (${e.by})` : text })));
 
 function renderChip() {
   if (!chip) return;
-  const n = shift ? movesThisShift().length : 0;
+  const n = shift ? localChangeLog({ since: shift.start }).reduce((a, e) => a + e.lines.length, 0) : 0;
   chip.className = shift ? 'live' : '';
   chip.innerHTML = shift ? `<span class="dot"></span><span class="who">${esc(shift.by)}</span><span>Hand over ▸</span>` : 'Start<br>shift ▸';
-  chip.title = shift ? `${shift.by}, on shift since ${fmt(shift.start)} · ${plural(n, 'move')} so far. Prepare the turnover for the next dispatcher.`
+  chip.title = shift ? `${shift.by}, on shift since ${fmt(shift.start)} · ${plural(n, 'change')} so far in this browser. Prepare the turnover for the next dispatcher.`
     : 'Start your shift: what you change is collected into a turnover for the next dispatcher';
 }
 
@@ -98,7 +103,7 @@ export function currentTurnover(note = '') {
   return turnoverText({
     by: shift && shift.by, start: shift && shift.start, end: new Date().toISOString(),
     snapshot: app.data.meta && app.data.meta.snapshot, desk: deskLabel(),
-    items: currentPriorities(), moves: movesThisShift(),
+    items: currentPriorities(), moves,
     system: app.hubModel ? app.hubModel.strategic.system : {}, hubs: app.hubModel ? app.hubModel.hubs : [],
     planEdits: currentPlanEdits(), note, hubName, place, fmt,
   });
@@ -118,7 +123,11 @@ function openHandover() {
   const note = d.el.querySelector('#shift-note'), pre = d.el.querySelector('#shift-preview');
   const update = () => { pre.textContent = currentTurnover(note.value); shift.draft = note.value; saveShift(shift); };
   note.addEventListener('input', update);
+  const since = shift.start;
+  flushChanges();                                   // log the last few seconds' changes first
+  moves = asMoves(localChangeLog({ since }));
   update();
+  loadChangeLog({ since }).then((r) => { if (shift && shift.start === since && d.el.isConnected) { moves = asMoves(r.entries); update(); } });
   d.el.querySelector('#shift-copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(currentTurnover(note.value)); d.el.querySelector('#shift-copy').textContent = 'Copied ✓'; }
     catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); d.el.querySelector('#shift-copy').textContent = 'Selected: press Ctrl+C'; }

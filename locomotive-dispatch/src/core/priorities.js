@@ -175,34 +175,13 @@ export function planEditLines(builtin, plan) {
   }));
 }
 
-/** Moves recorded since `since` (ISO), oldest first; a deadhead of several units together is one line. */
-export function shiftMoves({ assignments = {}, deadheads = {}, swaps = [], consists = [] }, since, place) {
-  const after = (at) => !since || (at && at >= since);
-  const out = [];
-  Object.entries(assignments).forEach(([loco, a]) => {
-    if (after(a.at)) out.push({ at: a.at, text: a.k ? `Assigned ${loco} to ${place(a.k)}${a.note ? ` · ${a.note}` : ''}` : `Released ${loco}` });
-  });
-  const groups = new Map();
-  Object.entries(deadheads).forEach(([loco, d]) => {
-    if (!after(d.at)) return;
-    const key = [d.at, d.to, d.eta, d.note].join('|');
-    if (!groups.has(key)) groups.set(key, { ...d, locos: [] });
-    groups.get(key).locos.push(loco);
-  });
-  groups.forEach((d) => out.push({ at: d.at, text: `Deadhead ${d.locos.join(', ')} → ${place(d.to)}${d.eta ? ` ETA ${d.eta}` : ''}${d.note ? ` · ${d.note}` : ''}` }));
-  swaps.forEach((w) => {
-    if (after(w.at)) out.push({ at: w.at, text: `Swap plan ${w.id}: ${place(w.point)} ⇄ ${place(w.base)} · to shop ${w.toHub.join(', ') || '—'} · back ${w.toPoint.join(', ') || '—'}${w.eta ? ` ETA ${w.eta}` : ''}` });
-  });
-  consists.forEach((c) => { if (after(c.at)) out.push({ at: c.at, text: `Consist ${c.name || c.id} at ${place(c.k)}: ${c.units.join('+')}` }); });
-  return out.sort((a, b) => String(a.at).localeCompare(String(b.at)));
-}
-
 /** Most Act-now items listed by name in a turnover; the rest are counted. */
 export const TURNOVER_LIST_MAX = 15;
 
 /**
  * Plain-text shift turnover (goes into the session file's `note`, the clipboard, email or Teams).
- * `fmt` formats an ISO time; injected so the text is deterministic in tests.
+ * `moves` are change-log lines ({ at, text }, oldest first). `fmt` formats an ISO time; injected so
+ * the text is deterministic in tests.
  */
 export function turnoverText({ by, start, end, snapshot, desk, items, moves, system = {}, hubs = [], planEdits = [], note = '', hubName, place, fmt }) {
   const open = items.filter((x) => x.state !== 'done');

@@ -18,6 +18,14 @@
 .asg-btn.ghost{background:transparent;color:var(--dim)}
 .asg-tag{font:600 9px 'IBM Plex Mono',monospace;padding:1px 5px;border-radius:4px;background:var(--wash2);color:var(--dim);margin-left:4px;white-space:nowrap}
 .asg-tag.man{background:var(--amber-bg);color:var(--amber)}
+
+/* change log panel (Fleet tab) */
+.asg-actions .cl-day,.asg-actions .cl-who{background:var(--panel2);border:1px solid var(--border2);border-radius:7px;color:var(--txt);font:12px inherit;font-family:inherit;padding:4px 7px}
+#changelog .asg-actions{flex-wrap:wrap;justify-content:flex-end}
+.cl-body{max-height:420px;overflow:auto}
+.cl-tbl td:first-child{white-space:nowrap}
+.cl-msg{font-size:12px;color:var(--faint);padding:6px 2px}
+.cl-msg.warn{color:var(--amber)}
 .asg-tag.road{color:var(--amber)}
 .asg-add{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
 .asg-add input{background:var(--panel2);border:1px solid var(--border2);border-radius:6px;color:var(--txt);font:12px 'IBM Plex Mono',monospace;padding:5px 8px}

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildHubModel } from '../../src/core/hubs.js';
 import { computeRetask, buildLocoIndex, stationIndex } from '../../src/core/planning.js';
-import { buildPriorities, pickCoverUnits, planEditLines, shiftMoves, turnoverText, placeName, TURNOVER_LIST_MAX } from '../../src/core/priorities.js';
+import { buildPriorities, pickCoverUnits, planEditLines, turnoverText, placeName, TURNOVER_LIST_MAX } from '../../src/core/priorities.js';
 import { clonePlan } from '../../src/core/planEdit.js';
 import { loadData, loadFixtureSnapshot } from '../fixtures/snapshotRows.js';
 
@@ -136,27 +136,20 @@ describe('plan edit lines', () => {
   });
 });
 
-describe('shift moves and turnover', () => {
+describe('shift turnover', () => {
   const place = (k) => placeName(stationsByKey, k);
-  const state = {
-    assignments: { CN1: { k: 'HALIFAX|NS', note: '', at: '2026-12-06T09:00:00Z' }, OLD: { k: 'HALIFAX|NS', at: '2026-12-05T09:00:00Z' } },
-    deadheads: { CN2: { to: 'EDMONTON|AB', eta: '14:00', note: 'A461', at: '2026-12-06T08:00:00Z' }, CN3: { to: 'EDMONTON|AB', eta: '14:00', note: 'A461', at: '2026-12-06T08:00:00Z' } },
-    swaps: [], consists: [],
-  };
-
-  it('lists moves since the shift started, oldest first, one line per deadhead group', () => {
-    const moves = shiftMoves(state, '2026-12-06T00:00:00Z', place);
-    expect(moves.map((m) => m.text)).toEqual(['Deadhead CN2, CN3 → EDMONTON, AB ETA 14:00 · A461', 'Assigned CN1 to HALIFAX, NS']);
-  });
+  const moves = [   // change-log lines since the shift started
+    { at: '2026-12-06T08:00:00Z', text: 'Deadhead CN2, CN3 → EDMONTON, AB ETA 14:00 · A461' },
+    { at: '2026-12-06T09:00:00Z', text: 'Released CN1 (Dispatcher B)' },
+  ];
 
   it('writes every section, lists moves and caps the Act-now list', () => {
-    const moves = shiftMoves(state, '2026-12-06T00:00:00Z', place);
     const txt = turnoverText({
       by: 'T. Chung', start: '2026-12-06T07:00:00Z', end: '2026-12-06T15:00:00Z', snapshot: '2026-09-23', desk: 'whole network',
       items, moves, system: hubModel.strategic.system, hubs: hubModel.hubs, planEdits: [], note: 'Call the shop\nre CN4789',
       hubName: (id) => hubModel.byId[id].name, place, fmt: (iso) => iso.slice(11, 16),
     });
-    ['SHIFT TURNOVER', 'From: T. Chung   Shift: 07:00 → 15:00   STP snapshot: 2026-09-23', 'DONE / MOVES THIS SHIFT (2)', ' • 08:00  Deadhead CN2, CN3 → EDMONTON, AB ETA 14:00 · A461',
+    ['SHIFT TURNOVER', 'From: T. Chung   Shift: 07:00 → 15:00   STP snapshot: 2026-09-23', 'DONE / MOVES THIS SHIFT (2)', ' • 08:00  Deadhead CN2, CN3 → EDMONTON, AB ETA 14:00 · A461', ' • 09:00  Released CN1 (Dispatcher B)',
       'MARKED DONE (0)', 'IN PROGRESS (0)', 'CAPTIVE PLAN EDITS IN EFFECT (0)', ' • built-in plan', 'NOTE\nCall the shop\nre CN4789']
       .forEach((s) => expect(txt).toContain(s));
     const now = items.filter((x) => x.tier === 'now').length;

@@ -9,6 +9,9 @@ import { showView } from './navigation.js';
 import { swapSummary } from '../../core/swaps.js';
 import { deleteSwap } from '../app.js';
 import { openSwapEditor } from '../swapEditor.js';
+import { changeLogHtml, wireChangeLog } from '../changeLog.js';
+import { savedWhere } from '../sharedState.js';
+import { hosted } from '../snapshotStore.js';
 
 let drill = {}, shopName = {};
 
@@ -35,9 +38,10 @@ export function buildFleetView() {
     FLEET_OVERLAYS.map((m) => row(m, b.counts[m.k])).join('') +
     '</div><div class="fl-detail" id="fl-detail"></div>';
   $$('.fl-row', box).forEach((r) => r.addEventListener('click', () => toggleDrill(r.dataset.fcat, r)));
-  box.insertAdjacentHTML('afterbegin', assignmentsHtml() + swapsHtml() + deadheadsHtml() + consistsHtml());
+  box.insertAdjacentHTML('afterbegin', assignmentsHtml() + swapsHtml() + deadheadsHtml() + consistsHtml() + changeLogHtml());
   wireAssignments(box);
   wireOps(box);
+  wireChangeLog(box);
 }
 
 /* ------------------------------------------------------------------ swap plans */
@@ -151,7 +155,7 @@ function assignmentsHtml() {
     return '<div class="asg-panel empty-panel"><div class="fl-head"><h3>Manual assignments</h3><span class="fl-sub">none — open a terminal on the map and use its <b>Assign</b> tab to assign or release units</span></div></div>';
   }
   return '<div class="asg-panel"><div class="fl-head"><h3>Manual assignments</h3>' +
-    '<span class="fl-sub">dispatcher overrides of the train-based home · saved in this browser</span>' +
+    '<span class="fl-sub">dispatcher overrides of the train-based home · ' + savedWhere() + '</span>' +
     '<span class="asg-actions"><button class="actexport" data-asg-act="export">Export CSV</button><button class="actexport" data-asg-act="clear">Clear all</button></span></div>' +
     '<table class="asg-tbl"><thead><tr><th>Loco</th><th>Model</th><th>Status</th><th>Now at</th><th>Assigned to</th><th>Counts</th><th>Note</th><th>Set</th><th></th></tr></thead><tbody>' +
     rows.map((r) => `<tr><td><b>${esc(r.loco)}</b></td><td>${esc(r.model)}</td><td>${esc(r.status)}</td><td>${esc(r.at)}</td>` +
@@ -175,7 +179,7 @@ function wireAssignments(box) {
       const csv = [['Loco', 'Model', 'Status', 'Now at', 'Assigned to', 'Counts', 'Note', 'Set'].join(',')]
         .concat(assignmentRows().map((r) => cols.map((c) => csvCellMinimal(r[c])).join(','))).join('\n');
       downloadText(csv, `manual_assignments_${(app.data.meta && app.data.meta.snapshot) || 'export'}.csv`);
-    } else if (act.dataset.asgAct === 'clear' && confirm('Remove all manual locomotive assignments in this browser?')) {
+    } else if (act.dataset.asgAct === 'clear' && confirm(`Remove all manual locomotive assignments${hosted() ? ' for everyone' : ' in this browser'}?`)) {
       clearAssignments(); showView('fleet');
     }
   });
