@@ -14,6 +14,8 @@ import { saveDeadheads, saveConsists, saveSwaps } from './opsStore.js';
 import { setTheme } from './theme.js';
 import { syncDemandControl } from './console/demandToggle.js';
 import { currentSession, useSnapshot, revertToBuiltinSnapshot, setData, analyzeWithPlan } from './app.js';
+import { hosted } from './snapshotStore.js';
+import { sync, logEvent } from './sharedState.js';
 
 let pending = null;   // parsed bundle awaiting "Apply"
 
@@ -28,6 +30,7 @@ export function initSession() {
   byId('ho-import').addEventListener('click', () => byId('ho-file').click());
   byId('ho-file').addEventListener('change', (e) => { readImport(e.target.files[0]); e.target.value = ''; });
   on('snapshot', () => { if (!byId('loader').classList.contains('hidden')) refresh(); });
+  on('sync', () => { if (!byId('loader').classList.contains('hidden')) syncLine(); });
   byId('snapinfo').addEventListener('click', (e) => {
     if (!e.target.closest('[data-act="revert-snap"]')) return;
     if (!confirm('Go back to the snapshot built into the app? On the hosted console this is for everyone. Your plan edits, assignments and action plans are kept.')) return;
@@ -51,6 +54,21 @@ function refresh() {
     (app.snapshotSource === 'upload' ? shared(app.snapshotShared) : '') +
     (app.snapshotSource !== 'built-in' ? ` <button type="button" class="ho-link" data-act="revert-snap">use the built-in snapshot (${esc(formatSnapshotLabel(app.builtinSnapshot.meta.snapshot))})</button>` : '') +
     (app.snapshotSource !== 'built-in' && app.snapshotSaved === false ? ' <span class="ho-warn">— too large to save in this browser; it lasts until you close the page</span>' : '');
+  if (hosted()) byId('ho-sub').textContent = 'Your changes (captive-plan edits, assignments, deadheads, consists, swap plans, action plans and done flags) are saved for everyone automatically. ' +
+    'A session file is for an offline handoff or a backup; importing one applies it for everyone.';
+  syncLine();
+}
+
+/** Hosted: whether this browser's changes have reached everyone. */
+function syncLine() {
+  const el = byId('syncinfo');
+  el.hidden = !hosted();
+  if (!hosted()) return;
+  const at = sync.at ? sync.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  el.innerHTML = sync.status === 'offline'
+    ? `<span class="ho-warn">⚠ Not connected (${esc(sync.error)}). Changes are kept in this browser and sent when the connection is back.</span>`
+    : sync.status === 'saving' ? 'Saving changes for everyone…'
+      : `<b>Changes shared with everyone</b>${at ? ` · last sync ${esc(at)}` : ''}`;
 }
 
 function summaryList(sum) {
@@ -97,11 +115,12 @@ function showPreview(b) {
       <div class="ho-h">Session from ${esc(sum.by || 'an unnamed dispatcher')}${when ? ` · ${esc(when)}` : ''}</div>
       ${sum.note ? `<div class="ho-note">“${esc(sum.note)}”</div>` : ''}
       <div class="ho-sum">${summaryList(sum)}<br>${snapLine}</div>
+      ${hosted() ? '<div class="ho-scope">On the hosted console this applies to everyone: the shared plan, assignments, deadheads, consists, swap plans and action plans change for every dispatcher. Theme, demand day and the snapshot stay in this browser.</div>' : ''}
       <div class="ho-modes">
         <label><input type="radio" name="ho-mode" value="replace" checked> <b>Replace</b> my session with this one <span>(recommended for a handoff)</span></label>
         <label><input type="radio" name="ho-mode" value="merge"> <b>Merge</b> — add its assignments and action plans to mine; use its plan / snapshot if it has them</label>
       </div>
-      <div class="ho-btns"><button class="ho-btn primary" type="button" data-ho="apply">Apply session</button><button class="ho-btn" type="button" data-ho="cancel">Cancel</button></div>
+      <div class="ho-btns"><button class="ho-btn primary" type="button" data-ho="apply">${hosted() ? 'Apply for everyone' : 'Apply session'}</button><button class="ho-btn" type="button" data-ho="cancel">Cancel</button></div>
     </div>`;
 }
 
@@ -109,6 +128,7 @@ function showPreview(b) {
 export function applyImport(bundle, mode = 'replace') {
   const mine = currentSession();
   const next = combineSessions(mine, bundle, mode);
+  logEvent(`Imported a session file from ${bundle.by || 'an unnamed dispatcher'} (${mode})`);
 
   // action plans + resolved flags
   if (mode === 'replace') Object.keys(app.store.entries(ACTION_KEY_RE)).forEach((k) => app.store.remove(k));
@@ -135,6 +155,6 @@ export function applyImport(bundle, mode = 'replace') {
   emit('import', bundle);
   pending = null;
   const sum = summarizeBundle(buildBundle(currentSession()), app.reference.plan);
-  byId('ho-preview').innerHTML = `<div class="ho-ok">✓ Session applied (${mode}) — ${summaryList(sum)}</div>`;
+  byId('ho-preview').innerHTML = `<div class="ho-ok">✓ Session applied (${mode})${hosted() ? ' for everyone' : ''} — ${summaryList(sum)}</div>`;
   refresh();
 }

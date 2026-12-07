@@ -6,13 +6,11 @@
  *   node tests/e2e/shared.mjs [screenshotDir]      (after npm run build)
  */
 import { createRequire } from 'node:module';
-import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { onRequest as middleware } from '../../functions/_middleware.js';
-import { onRequest as snapshotApi } from '../../functions/api/snapshot.js';
+import { startPages } from './pages.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -22,27 +20,9 @@ const shots = process.argv[2];
 let failures = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) failures++; };
 
-// --- a stand-in for Cloudflare Pages: same functions, KV kept in memory ---
-const store = new Map();
-const env = {
-  AUTH_USER: 'dispatch', AUTH_PASS: 'test-only',
-  DISPATCH_KV: { get: async (k) => store.get(k) ?? null, put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); } },
-};
-const html = readFileSync(path.join(root, 'dist/index.html'));
-const server = createServer(async (req, res) => {
-  const chunks = [];
-  for await (const c of req) chunks.push(c);
-  const url = `http://${req.headers.host}${req.url}`;
-  const request = new Request(url, { method: req.method, headers: req.headers, body: chunks.length ? Buffer.concat(chunks) : undefined });
-  const next = async () => (new URL(url).pathname === '/api/snapshot'
-    ? snapshotApi({ request, env })
-    : new Response(html, { headers: { 'Content-Type': 'text/html' } }));
-  const out = await middleware({ request, env, next });
-  res.writeHead(out.status, Object.fromEntries(out.headers));
-  res.end(Buffer.from(await out.arrayBuffer()));
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const ORIGIN = `http://127.0.0.1:${server.address().port}`;
+// a stand-in for Cloudflare Pages: the real functions, KV kept in memory
+const { origin: ORIGIN, env, kv, close } = await startPages(root);
+const store = kv.values;
 
 /** STP CSV regenerated from the baked snapshot, dated after it so it is the newest. */
 async function writeCsv() {
@@ -117,6 +97,6 @@ check(anon.status === 401, 'the API needs the login');
 
 for (const [n, p] of [['A', A], ['B', B], ['C', C]]) check(p.errors.length === 0, `no page errors in ${n}${p.errors.length ? ': ' + p.errors.join(' | ') : ''}`);
 await browser.close();
-server.close();
+close();
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);

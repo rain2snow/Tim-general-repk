@@ -30,7 +30,8 @@ export function clearSavedSnapshot() {
  * no server and these do nothing.
  */
 const API = 'api/snapshot';
-const hosted = () => typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
+/** Served over http(s), i.e. the hosted console (functions/ present); false when opened from disk. */
+export const hosted = () => typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
 
 /** The shared snapshot, or null (none saved, no server, or no answer within `ms`). */
 export async function fetchSharedSnapshot(ms = 5000) {

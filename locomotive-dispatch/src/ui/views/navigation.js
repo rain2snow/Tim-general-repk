@@ -23,6 +23,9 @@ export function initViewSwitcher() {
   $$('#vtab button').forEach((btn) => btn.addEventListener('click', () => showView(btn.dataset.view)));
 }
 
+/** The view on screen ('console', 'dash', 'actions', 'fleet' or 'plan'). */
+export const currentView = () => { const b = $('#vtab button.on'); return b ? b.dataset.view : 'console'; };
+
 /** Reset to the console view without side effects (used on data reload). */
 export function resetToConsole() {
   $('.shell').classList.remove(...Object.values(MODES));

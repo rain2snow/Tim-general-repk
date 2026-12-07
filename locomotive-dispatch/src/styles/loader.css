@@ -20,6 +20,7 @@
 #loader .lsec .lsub{margin:5px 0 10px}
 .snapinfo{font-size:12px;color:var(--dim);margin-bottom:10px;line-height:1.5}
 .snapinfo b{color:var(--txt)}
+#syncinfo{margin:6px 0 0}
 .ho-summary{font-size:12px;color:var(--dim);line-height:1.5;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--panel2)}
 .ho-summary b{color:var(--txt)}
 .ho-row{display:flex;gap:8px;margin-bottom:8px}
@@ -37,6 +38,10 @@
 .ho-card{border:1px solid var(--border2);border-radius:10px;padding:12px 14px;background:var(--panel2)}
 .ho-h{font-weight:700;font-size:13px;color:var(--txt)}
 .ho-note{font-size:12px;color:var(--dim);font-style:italic;margin-top:4px}
+.ho-scope{font-size:12px;color:var(--txt);margin-top:8px;padding:6px 9px;border-left:3px solid var(--cn);background:var(--panel)}
+/* hosted, changes not reaching the server: a dot that takes no header width (the header is full at 1440 px) */
+.reloadbtn.sync-off{position:relative;border-color:var(--amber);color:var(--amber)}
+.reloadbtn.sync-off::after{content:"";position:absolute;top:-4px;right:-4px;width:8px;height:8px;border-radius:50%;background:var(--amber)}
 .ho-sum{font-size:12px;color:var(--dim);line-height:1.55;margin:8px 0}
 .ho-sum b{color:var(--txt)}
 .ho-modes{display:flex;flex-direction:column;gap:6px;margin:10px 0 12px;font-size:12px;color:var(--txt)}

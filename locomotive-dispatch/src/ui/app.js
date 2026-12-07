@@ -33,6 +33,7 @@ import { initSession } from './session.js';
 import { markerByKey } from './map/mapView.js';
 import { initPriorities } from './console/priorities.js';
 import { initShift } from './shift.js';
+import { initSharedState, logEvent } from './sharedState.js';
 
 /** Re-render everything derived from app.data. */
 export function render() {
@@ -214,7 +215,11 @@ function loadRows(rows) {
   app.snapshotSource = 'upload';
   app.snapshotSaved = saveSnapshot(data, 'upload');   // survives a reload
   app.snapshotShared = undefined;
-  publishSnapshot(data).then((ok) => { app.snapshotShared = ok; emit('snapshot'); });   // everyone gets it (hosted only)
+  publishSnapshot(data).then((ok) => {   // everyone gets it (hosted only)
+    app.snapshotShared = ok;
+    emit('snapshot');
+    logEvent(`Snapshot ${data.meta.snapshot} uploaded (${data.fleet.length.toLocaleString()} units)${ok === true || ok === null ? '' : ` · not shared: ${ok}`}`);
+  });
   setData(data);
   emit('snapshot');
 }
@@ -237,6 +242,7 @@ export function revertToBuiltinSnapshot() {
   app.snapshotSource = 'built-in';
   setData(analyzeWithPlan());
   emit('snapshot');
+  logEvent(`Went back to the built-in snapshot ${app.builtinSnapshot.meta.snapshot}`);
 }
 
 /** Everything the dispatcher has changed, for a session handoff file. */
@@ -255,8 +261,9 @@ export function currentSession() {
 
 /**
  * @param shared the snapshot saved on the server for everyone (hosted console only), or null.
+ * @param sharedState the dispatcher state saved on the server ({ rev, state }, hosted only), or null.
  */
-export function startApp({ snapshot, reference, network, hubs, shared = null }) {
+export function startApp({ snapshot, reference, network, hubs, shared = null, sharedState = null }) {
   app.hubs = hubs || null;
   app.reference = reference;
   app.plan = reference.plan;
@@ -285,6 +292,11 @@ export function startApp({ snapshot, reference, network, hubs, shared = null }) 
   app.consists = loadConsists();
   app.swaps = loadSwaps();
   const saved = loadSavedPlan();
+  if (saved) {                           // this browser has an edited plan: use it
+    app.plan = { ...saved.plan, shops: reference.plan.shops };
+    app.planEdited = true;
+  }
+  initSharedState(sharedState);          // hosted: the shared state wins over this browser's copy
   initMap('map');
   initThemeToggle();
   if (network) renderRailLegend(renderNetwork(network), network);
@@ -331,12 +343,8 @@ export function startApp({ snapshot, reference, network, hubs, shared = null }) 
   initPriorities();
   initShift();
   try {
-    if (saved) {                         // this browser has an edited plan: use it
-      app.plan = { ...saved.plan, shops: reference.plan.shops };
-      app.planEdited = true;
-    }
     // edited plan or manual assignments need a re-analysis; otherwise the baked snapshot is exact
-    app.data = saved || manualCount() || app.snapshotSource !== 'built-in' ? analyzeWithPlan() : snapshot;
+    app.data = app.planEdited || manualCount() || app.snapshotSource !== 'built-in' ? analyzeWithPlan() : snapshot;
     render();
     emit('plan');
     emit('assign');

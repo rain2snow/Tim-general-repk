@@ -1,7 +1,7 @@
 /**
  * Captive Plan tab: view and edit the captive plan (locations, jobs/trains, unit types, day-of-week
  * requirement). Edits build up as a draft; "Apply to console" re-analyses the current STP snapshot
- * against it (Console, Dashboard, hubs, actions all update) and saves it in this browser.
+ * against it (Console, Dashboard, hubs, actions all update) and saves it (for everyone on the hosted console).
  * Export / Import move a plan between browsers or into the repo (data/static-plan.json).
  */
 import { esc, escAttr } from '../../core/html.js';
@@ -13,6 +13,8 @@ import { $, $$, byId, downloadText } from '../dom.js';
 import { app, on } from '../state.js';
 import { parsePlanFile } from '../planStore.js';
 import { showView } from './navigation.js';
+import { savedWhere } from '../sharedState.js';
+import { hosted } from '../snapshotStore.js';
 
 let ctx = null;                       // { applyPlan, analyzeWithPlan }
 let draft = null;                     // working copy of the plan
@@ -24,6 +26,8 @@ const byKey = (plan) => Object.fromEntries(plan.plan.map((s) => [s.k, s]));
 const ensureDraft = () => { if (!draft) draft = clonePlan(app.plan); };
 const unsaved = () => diffPlan(app.plan, draft);
 const fromBuiltin = (plan) => diffPlan(builtin(), plan);
+/** The editor holds changes not yet applied (a shared plan change waits rather than drop them). */
+export const hasUnsavedPlanEdits = () => !!draft && unsaved().length > 0;
 
 export function initPlanView(c) {
   ctx = c;
@@ -87,7 +91,7 @@ function renderBar() {
   el.innerHTML = `
     <div class="pl-state ${applied.length ? 'edited' : ''}">
       <b>${applied.length ? 'Edited plan in use' : 'Built-in plan in use'}</b>
-      ${applied.length ? `<span>${applied.length} location${applied.length > 1 ? 's' : ''} differ from built-in · saved in this browser</span>${list(applied)}` : '<span>no edits</span>'}
+      ${applied.length ? `<span>${applied.length} location${applied.length > 1 ? 's' : ''} differ from built-in · ${savedWhere()}</span>${list(applied)}` : '<span>no edits</span>'}
     </div>
     ${pending.length ? `<div class="pl-pending"><b>${pending.length} unsaved change${pending.length > 1 ? 's' : ''}</b>${list(pending)}
       <span class="pl-sp"></span><button class="pl-btn ghost" data-act="discard">Discard</button><button class="pl-btn primary" data-act="apply">Apply to console</button></div>` : ''}`;
@@ -245,7 +249,7 @@ function onClick(e) {
     case 'export': return exportPlan();
     case 'import': return byId('pl-file').click();
     case 'reset':
-      if (!confirm('Discard all captive-plan edits in this browser and return to the built-in plan?')) return;
+      if (!confirm(`Discard all captive-plan edits${hosted() ? ' for everyone' : ' in this browser'} and return to the built-in plan?`)) return;
       draft = clonePlan(builtin());
       ctx.applyPlan(builtin(), { builtIn: true });
       return showView('plan');
