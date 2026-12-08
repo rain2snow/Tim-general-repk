@@ -10,7 +10,7 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
-import { launchOptions } from './launch.mjs';
+import { launchOptions, onShift } from './launch.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_ = pathToFileURL(path.join(root, 'dist/index.html')).href;
 const shots = process.argv[2];
@@ -22,6 +22,7 @@ const browser = await chromium.launch(launchOptions());
 const { defaultBrowserType, ...phone } = devices['iPhone 13'];
 const ctx = await browser.newContext({ ...phone });
 const page = await ctx.newPage();
+await onShift(page);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.route('**/*', (r) => { const u = r.request().url(); return u.startsWith('file:') || u.startsWith('data:') ? r.continue() : r.fulfill({ status: 404, body: '' }); });
@@ -115,6 +116,7 @@ check(errors.length === 0, `no page errors ${errors.join(' | ')}`);
 for (const [name, dev] of [['landscape', devices['iPhone 13 landscape']], ['tablet', devices['iPad (gen 7)']]]) {
   const { defaultBrowserType: _, ...opts } = dev;
   const p = await (await browser.newContext(opts)).newPage();
+  await onShift(p);
   await p.route('**/*', (r) => { const u = r.request().url(); return u.startsWith('file:') || u.startsWith('data:') ? r.continue() : r.fulfill({ status: 404, body: '' }); });
   await p.goto(URL_);
   await p.waitForFunction(() => document.getElementById('c-all').textContent !== '0');

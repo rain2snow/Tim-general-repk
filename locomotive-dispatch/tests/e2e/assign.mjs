@@ -11,7 +11,7 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-import { launchOptions } from './launch.mjs';
+import { launchOptions, onShift } from './launch.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_ = pathToFileURL(path.join(root, 'dist/index.html')).href;
 const shots = process.argv[2];
@@ -25,6 +25,7 @@ const unit = snap.fleet.find((f) => f.desig === 'Available' && !f.hhp && !/^(YBU
 
 const browser = await chromium.launch(launchOptions());
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 950 }, acceptDownloads: true })).newPage();
+await onShift(page);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.route('**/*', (r) => { const u = r.request().url(); return u.startsWith('file:') || u.startsWith('data:') ? r.continue() : r.fulfill({ status: 404, body: '' }); });

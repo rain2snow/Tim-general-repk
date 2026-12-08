@@ -34,10 +34,9 @@ const builtinBrantford = JSON.parse(readFileSync(path.join(root, 'data/static-pl
 const browser = await chromium.launch(launchOptions());
 async function dispatcher(name) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 }, httpCredentials: { username: env.AUTH_USER, password: env.AUTH_PASS } });
-  await ctx.addInitScript((n) => {
+  await ctx.addInitScript(() => {
     localStorage.setItem('cn-dispatch.prio-pane.v1', '"queue"');   // the hub queue, to type a note in it
-    if (!localStorage.getItem('cn-dispatch.last-by')) localStorage.setItem('cn-dispatch.last-by', JSON.stringify(n));
-  }, name);
+  });
   const page = await ctx.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
@@ -45,6 +44,7 @@ async function dispatcher(name) {
   await page.route('**/*', (r) => { const u = r.request().url(); return u.startsWith(ORIGIN) || u.startsWith('data:') ? r.continue() : r.fulfill({ status: 404, body: '' }); });
   page.load = async () => { await page.goto(ORIGIN + '/'); await page.waitForFunction(() => window.dispatchApp && document.getElementById('c-all').textContent !== '0'); };
   await page.load();
+  await page.fill('#shift-gate #shift-by', name); await page.click('#shift-start');   // the start-shift gate
   return page;
 }
 const fire = (page, type, detail) => page.evaluate(([t, d]) => document.dispatchEvent(new CustomEvent(t, { detail: d })), [type, detail]);
@@ -62,7 +62,6 @@ const changeLog = async (page) => {
 /* ---------------- dispatcher A: start a shift, then change things ---------------- */
 const A = await dispatcher('Dispatcher A');
 check(server().rev === 0, 'nothing is shared yet');
-await A.click('#shiftchip'); await A.fill('#shift-by', 'Dispatcher A'); await A.click('#shift-start');
 
 await fire(A, 'dispatch:assign', { loco: U1, k: 'HALIFAX|NS', note: 'cover the yard job', station: null });
 await fire(A, 'dispatch:deadhead', { action: 'add', locos: [U2], to: 'EDMONTON|AB', eta: '12/08 06:00', note: 'on A461', station: null });
@@ -174,11 +173,25 @@ await fire(A, 'dispatch:assign', { loco: U5, k: 'HALIFAX|NS', note: '', station:
 await A.load();   // before the sync fires
 check((await view(A)).asg[U5] && await until(() => !!server().state.assignments[U5]), `A reloads right after assigning ${U5}: kept, and sent after the reload`);
 
-/* ---------------- the API needs the login ---------------- */
-const anon = await Promise.all([fetch(ORIGIN + '/api/state'), fetch(ORIGIN + '/api/log'), fetch(ORIGIN + '/api/state', { method: 'PATCH', body: '{"ops":[]}' })]);
-check(anon.every((r) => r.status === 401), 'api/state and api/log refuse requests without the login');
+/* ---------------- A hands over: the turnover is kept for everyone ---------------- */
+await A.click('#shiftchip');
+await A.fill('#shift-note', 'Watch Halifax tonight.');
+const [txt] = await Promise.all([A.waitForEvent('download'), A.click('#shift-export')]);
+check(/^turnover_.*_Dispatcher-A.txt$/.test(txt.suggestedFilename()) && await A.isVisible('#shift-gate'), `A's handover downloads ${txt.suggestedFilename()} and returns A to the start-shift gate`);
+check(await until(() => { const t = JSON.parse(kv.values.get('turnovers') || '[]'); return t.length === 1 && t[0].by === 'Dispatcher A' && t[0].text.endsWith('NOTE\nWatch Halifax tonight.'); }),
+  'the turnover is saved on the server (api/turnovers)');
+const C = await dispatcher('Dispatcher C');   // another computer
+await C.waitForSelector('.px-inbox', { state: 'attached', timeout: 10000 });
+check((await C.textContent('.px-inbox h4')).startsWith('Turnover from Dispatcher A') && (await C.textContent('.px-inbox pre')).endsWith('Watch Halifax tonight.'),
+  'C, on another browser, gets A’s turnover at the top of ★ Priorities');
+await C.evaluate(() => localStorage.removeItem('cn-dispatch.shift.v1')); await C.load();
+check((await C.textContent('#shift-gate details summary b')) === 'Dispatcher A', 'and in the start-shift gate’s recent turnovers');
 
-for (const [n, p] of [['A', A], ['B', B]]) check(p.errors.length === 0, `no page errors in ${n}${p.errors.length ? ': ' + p.errors.join(' | ') : ''}`);
+/* ---------------- the API needs the login ---------------- */
+const anon = await Promise.all([fetch(ORIGIN + '/api/state'), fetch(ORIGIN + '/api/log'), fetch(ORIGIN + '/api/turnovers'), fetch(ORIGIN + '/api/state', { method: 'PATCH', body: '{"ops":[]}' })]);
+check(anon.every((r) => r.status === 401), 'api/state, api/log and api/turnovers refuse requests without the login');
+
+for (const [n, p] of [['A', A], ['B', B], ['C', C]]) check(p.errors.length === 0, `no page errors in ${n}${p.errors.length ? ': ' + p.errors.join(' | ') : ''}`);
 await browser.close();
 close();
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');

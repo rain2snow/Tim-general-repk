@@ -14,7 +14,7 @@ import { startPages } from './pages.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-import { launchOptions } from './launch.mjs';
+import { launchOptions, onShift } from './launch.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const shots = process.argv[2];
 let failures = 0;
@@ -40,6 +40,7 @@ const browser = await chromium.launch(launchOptions());
 async function dispatcher() {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 }, httpCredentials: { username: env.AUTH_USER, password: env.AUTH_PASS } });
   const page = await ctx.newPage();
+  await onShift(page);
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('dialog', (d) => d.accept());

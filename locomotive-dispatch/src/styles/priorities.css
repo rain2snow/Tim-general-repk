@@ -87,6 +87,21 @@ header .brand{min-width:221px}
 .px-dlg pre{white-space:pre-wrap;font:12px/1.5 "IBM Plex Mono",monospace;background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:10px;max-height:46vh;overflow:auto;margin:8px 0}
 .px-dlg input[type=text],.px-dlg textarea{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--border2);border-radius:6px;background:var(--panel);color:var(--txt);font:13px "IBM Plex Sans",sans-serif}
 
+/* start-shift gate: covers the app until a named shift is running */
+#shift-gate{position:fixed;inset:0;z-index:2900;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:8vh 16px 32px;background:var(--bg);color:var(--txt);font:13px/1.45 "IBM Plex Sans",sans-serif}
+#shift-gate .box{width:min(720px,100%);box-sizing:border-box;background:var(--panel);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 40px var(--shadow-lg);padding:24px 28px}
+#shift-gate h2{margin:0 0 4px;font-size:22px}
+#shift-gate form{display:flex;gap:8px;margin:14px 0 22px}
+#shift-gate input{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--border2);border-radius:7px;background:var(--panel);color:var(--txt);font:16px "IBM Plex Sans",sans-serif}
+#shift-gate form .px-btn{padding:9px 16px;font-size:14px}
+#shift-gate h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
+#shift-gate details{border:1px solid var(--border);border-radius:8px;margin-bottom:6px}
+#shift-gate summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 10px;cursor:pointer}
+#shift-gate summary span{color:var(--dim)}
+#shift-gate summary .px-btn{margin-left:auto}
+#shift-gate pre{margin:0;padding:10px 12px;border-top:1px solid var(--border);background:var(--panel2);white-space:pre-wrap;font:12px/1.5 "IBM Plex Mono",monospace;max-height:40vh;overflow:auto}
+@media(max-width:720px){#shift-gate{padding:12px 8px}#shift-gate .box{padding:16px}}
+
 /* a turnover is several lines: keep them in the import preview */
 .ho-note{white-space:pre-line;max-height:180px;overflow:auto}
 /* the shift chip takes header room: below 1400px drop the header legend (the Map layers list keys the same symbols) */

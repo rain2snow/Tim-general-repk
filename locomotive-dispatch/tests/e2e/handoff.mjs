@@ -11,7 +11,7 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-import { launchOptions } from './launch.mjs';
+import { launchOptions, onShift } from './launch.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const URL_ = pathToFileURL(path.join(root, 'dist/index.html')).href;
 const shots = process.argv[2];
@@ -26,6 +26,7 @@ const browser = await chromium.launch(launchOptions());
 async function dispatcher() {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 }, acceptDownloads: true });
   const page = await ctx.newPage();
+  await onShift(page);
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   await page.route('**/*', (r) => { const u = r.request().url(); return u.startsWith('file:') || u.startsWith('data:') ? r.continue() : r.fulfill({ status: 404, body: '' }); });

@@ -13,7 +13,7 @@ before changing a feature.
 npm install
 npm run dev          # Vite dev server
 npm run build        # -> dist/index.html (single file, vite-plugin-singlefile)
-npm test             # Vitest unit tests (184 at last count), pinned to TZ=UTC in vite.config.js
+npm test             # Vitest unit tests (190 at last count), pinned to TZ=UTC in vite.config.js
 npm run test:e2e     # builds, then 11 Playwright scripts (parity, plan-editor, theme, assign, handoff, ops, swaps, shift, mobile, shared, shared-state)
 npm run analyze -- path/to/STP_Locomotives.csv   # re-bake data/snapshot.json from an STP export
 ```
@@ -104,6 +104,7 @@ then the offline copy.
 | `cn-dispatch.swaps.v1` | `[{ id:'W1', hub, point, base, toHub:[], toPoint:[], eta, note }]` swap plans |
 | action-plan keys `dead:/short:/insp:/retask:/xfer:` | dispatcher plan text, plus `:done` flags |
 | `cn-dispatch.change-log.v1` | this browser's change log `[{ at, by, lines }]`, last 5,000 entries (per browser) |
+| `cn-dispatch.turnovers.v1` | the last 5 shift turnovers `[{ by, start, end, text }]` (hosted: also `api/turnovers`) |
 | `cn-dispatch.sync-base.v1` | hosted: `{ rev, state }` last synced shared state, so unsent changes survive a reload (per browser) |
 
 When adding dispatcher state, wire up all of the following:
@@ -187,6 +188,17 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
     * `tests/e2e/pages.mjs` serves all functions for `shared.mjs` and `shared-state.mjs` (two
       dispatchers, real 30 s poll, about 45 s).
 
+16. **Start-shift gate and text turnovers.**
+    * `ui/shift.js` covers the app with `#shift-gate` until a shift is started under a name (empty
+      name box, never prefilled). Ending a shift returns to it. It lists the saved turnovers.
+    * The handover downloads the turnover as a `.txt` (CRLF) and saves it: `core/turnovers.js` (pure:
+      `addTurnovers` keeps the last 5, newest first, idempotent by `by` + `end`), `ui/turnoverStore.js`
+      (localStorage `cn-dispatch.turnovers.v1`; hosted also `functions/api/turnovers.js`, KV key
+      `turnovers`). The newest shows at the top of ★ Priorities until "Got it" (`shift.readTurnover`).
+    * The handover no longer writes a session file; an imported session's `note` still shows as before.
+    * Every e2e script except `shift.mjs` and `shared-state.mjs` calls `onShift(page)` from
+      `tests/e2e/launch.mjs` before loading, so the gate is skipped.
+
 ## Gotchas learned
 
 * Leaflet closes a popup when a click's target gets detached from the DOM during the click
@@ -200,6 +212,8 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
 * Quebec is keyed `PQ` in the plan but `QC` in STP (`STATE_FIX` / `displayState`).
 * The byte-identity tests depend on the time zone (day counts were baked in UTC); `vite.config.js`
   pins `TZ=UTC` for Vitest. Without it 4 tests fail on a machine east or west of UTC.
+* The start-shift gate covers the whole app until a shift is open. A new e2e script must call
+  `onShift(page)` (`tests/e2e/launch.mjs`) before `goto`, or fill `#shift-by` and click `#shift-start`.
 * The right panel opens on ★ Priorities, which hides `#queue`. A script that reads or clicks the hub
   queue sets `cn-dispatch.prio-pane.v1` to `"queue"` with `addInitScript` (parity and swaps do), and
   parity also turns the map badges off (`cn-dispatch.map-attention.v1`), since they are extra markers.

@@ -74,14 +74,15 @@ src/
     state.js, dom.js          shared state + event bus; DOM helpers
     map/                      Leaflet map, basemap probing, popups
     console/                  layer toggles, tiles/counts, demand toggle, queue, ★ Priorities, panels
-    shift.js, shiftStore.js   shift chip, handover / turnover, per-browser shift settings
+    shift.js, shiftStore.js   start-shift gate, shift chip, handover / turnover, per-browser shift settings
+    turnoverStore.js          the last 5 turnovers: this browser, and api/turnovers when hosted
     sharedState.js            hosted sync of dispatcher changes; this browser's change log
     changeLog.js              Fleet tab Change log panel
     views/                    navigation, dashboard/, fleet, actions required, off-plan
     search.js, loader.js      loco search; STP CSV upload
   styles/                   original stylesheet split by feature (import order = cascade order)
   main.js                   entry: styles + data -> startApp()
-functions/                  Cloudflare Pages Functions (hosted console): login, api/snapshot, api/state, api/log
+functions/                  Cloudflare Pages Functions (hosted console): login, api/snapshot, api/state, api/log, api/turnovers
 scripts/analyze-csv.mjs     CLI re-bake of data/snapshot.json
 scripts/network/            PDF -> data/cn-network.json build (Python) + corridor names
 tests/unit/                 Vitest: engine regression against the real snapshot + rules + planning
@@ -392,7 +393,12 @@ The logic is `core/priorities.js` (pure, unit-tested); the panel and map badges 
 * **Attention on map.** A badge per hub shows its open count, coloured by its most urgent tier;
   clicking it filters to that hub. Act-now locations pulse. The toggle sits top right on the map.
 * The panel footer lists the **captive plan edits in effect** against the built-in plan.
-* **Shift turnover.** The header chip **Start shift** becomes **Hand over** during a shift.
+* **Start-shift gate.** The console opens behind a full-screen page. Nothing can be viewed or changed
+  until the dispatcher types a name and clicks **Start shift**, so every change is logged and shared
+  under a name. The name box starts empty, so the next dispatcher can't take over the last one's name
+  by accident. The page lists the last 5 turnovers, newest open, each with **Download .txt**. Ending a
+  shift, with or without a handover, returns to it.
+* **Shift turnover.** During a shift the header chip shows the name and **Hand over**.
   * The handover text lists the network state, the moves made this shift, items marked done, items
     in progress with their notes, Act-now items nobody has addressed (first 15), the plan edits and
     the dispatcher's note.
@@ -400,20 +406,27 @@ The logic is `core/priorities.js` (pure, unit-tested); the panel and map badges 
     edits and done flags are in it too. On the hosted console they come from every dispatcher, and
     another dispatcher's carry their name. Opened from disk they are this browser's.
   * **Copy text** puts it on the clipboard for email or Teams.
-  * **Export handoff file** writes the usual session file with the turnover as its `note` and `by`
-    (no new bundle fields, so older builds still import it and show the note).
-  * Importing that file shows the turnover at the top of ★ Priorities until the next dispatcher
-    acknowledges it, then offers to start their shift.
+  * **Export turnover (.txt) & end shift** downloads the text as `turnover_2026-12-07_1944_T.-Chung.txt`
+    (Windows line endings) and saves it in the app: the last 5 are kept (`core/turnovers.js`). Opened
+    from disk they live in this browser (`cn-dispatch.turnovers.v1`). On the hosted console they are
+    also saved on the server (`api/turnovers`), so the next dispatcher sees them from any computer. One
+    saved while the server was unreachable is sent the next time the list loads.
+  * The next dispatcher sees the newest turnover at the top of ★ Priorities until they click **Got it**.
+  * The session file (⇅ Data & handoff) is still the way to carry the dispatcher state to a console
+    opened from disk elsewhere. One imported with a turnover in its `note` shows it at the top of
+    ★ Priorities too.
 
 Per-browser keys (not in the handoff file): `cn-dispatch.shift.v1` (open shift),
 `cn-dispatch.turnover-in.v1` (received turnover), `cn-dispatch.desk.v1`,
 `cn-dispatch.prio-pane.v1`, `cn-dispatch.map-attention.v1`, `cn-dispatch.last-by`
-(`ui/shiftStore.js`). Below 1400 px wide the header colour legend is hidden to make room for the
+(`ui/shiftStore.js`), and `cn-dispatch.turnovers.v1` (saved turnovers, `ui/turnoverStore.js`). Below 1400 px wide the header colour legend is hidden to make room for the
 shift chip; the Map layers list keys the same symbols.
 
-Tests: `tests/unit/priorities.test.js` (tiers, cover units, plan state, plan edits, turnover text)
-and `tests/e2e/shift.mjs` (every fix, desk filter, badges, plan jump, handover, import in a
-second browser). `parity.mjs` opens on the Queue tab with badges off (both noted there).
+Tests: `tests/unit/priorities.test.js` (tiers, cover units, plan state, plan edits, turnover text),
+`tests/unit/turnovers.test.js` (last 5, idempotent add, validation, file name, `api/turnovers`) and
+`tests/e2e/shift.mjs` (the gate, every fix, desk filter, badges, plan jump, .txt handover, the next
+dispatcher on the same computer, last 5 kept, a session import in another browser). Every other e2e
+script opens with a shift already started (`onShift` in `tests/e2e/launch.mjs`). `parity.mjs` opens on the Queue tab with badges off (both noted there).
 
 ## Phones and tablets
 
@@ -432,8 +445,8 @@ tablets). Above 1160 px the desktop three-panel layout is unchanged. The rules l
 * **Dashboard**: the balance bar column is dropped on phones (Net shows the same number) so
   location names keep their room.
 * **Captive Plan**: the location table scrolls sideways inside its card; the editor sits below it.
-* **Dialogs** (Start shift, Hand over, Data & handoff, swap editor) open as bottom sheets on phones.
-  Text inputs use 16 px type so iOS does not zoom in on focus.
+* **Dialogs** (Hand over, Data & handoff, swap editor) open as bottom sheets on phones.
+  Text inputs use 16 px type so iOS does not zoom in on focus. The start-shift gate fills the screen.
 * Tap targets are at least 32 px, most 36 to 44 px.
 
 `tests/e2e/mobile.mjs` checks an iPhone 13 (portrait and landscape) and an iPad: no sideways page
@@ -510,8 +523,8 @@ server can't be reached it warns, the ⇅ button gets an amber dot, and changes 
 and are sent on the next poll. Opened from disk there is no server, the console behaves as before,
 and the local change log still records every change.
 
-**Who.** A change is credited to the open shift's name, else the last name used to start a shift
-in this browser, else "unknown".
+**Who.** A change is credited to the open shift's name. The start-shift gate means there always is
+one; a change logged after a shift ended goes to the last name used in this browser.
 
 **Change log panel.** The Fleet tab's **Change log** panel lists time, who and the change, newest
 first. Filter by day (empty: yesterday and today) and by dispatcher, and **Export CSV**. Hosted, it
@@ -530,6 +543,7 @@ inspection of 5432 at HINTON, AB", "Captive plan edited (1 location: BRANTFORD, 
 |---|---|
 | `state` | `{ rev, savedAt, by, state }`, metadata `{ rev }` so `?since` needs no parse. `state` = `{ plan, assignments, deadheads, consists, swaps, actionPlans }`, every collection keyed (consists and swaps by id) |
 | `log:<ISO time>:<rev>:<id>` | `{ at, by, rev, lines }`, one key per change, never rewritten. Kept in the key's metadata when it fits in 1 KB, so a day's log is one list call |
+| `turnovers` | `[{ by, start, end, text }]`, the last 5 shift turnovers, newest first. `GET api/turnovers` lists them, `POST` adds one (posting it again changes nothing; 400 when malformed). One write per handover |
 
 `GET api/log?from=YYYY-MM-DD&to=YYYY-MM-DD` lists the log by UTC day (default yesterday and today,
 31 days at most). The login middleware covers both functions. A PATCH with an unknown collection or

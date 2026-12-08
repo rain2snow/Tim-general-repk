@@ -1,6 +1,6 @@
 /**
  * A stand-in for Cloudflare Pages for the hosted e2e scripts: serves dist/index.html and runs the
- * real Pages Functions (login middleware, api/snapshot, api/state, api/log) over an in-memory KV.
+ * real Pages Functions (login middleware, api/snapshot, api/state, api/log, api/turnovers) over an in-memory KV.
  */
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -9,9 +9,10 @@ import { onRequest as middleware } from '../../functions/_middleware.js';
 import { onRequest as snapshotApi } from '../../functions/api/snapshot.js';
 import { onRequest as stateApi } from '../../functions/api/state.js';
 import { onRequest as logApi } from '../../functions/api/log.js';
+import { onRequest as turnoversApi } from '../../functions/api/turnovers.js';
 import { memoryKv } from '../fixtures/memoryKv.js';
 
-const ROUTES = { '/api/snapshot': snapshotApi, '/api/state': stateApi, '/api/log': logApi };
+const ROUTES = { '/api/snapshot': snapshotApi, '/api/state': stateApi, '/api/log': logApi, '/api/turnovers': turnoversApi };
 
 /** -> { origin, env (login + DISPATCH_KV), kv, close } */
 export async function startPages(root) {
