@@ -1,0 +1,116 @@
+# Trail-Only Locomotive Shop Planner
+
+Visibility and accountability for trail-only locomotive defects: which units can be fixed in the next
+48–72 h, at which shop, who has committed to address each one, and whether it actually got done.
+
+This is a modular rebuild of the single-file planner made in Gemini (PROJECT.md v1.4), kept unchanged in
+[`reference/trail-only-planner.original.html`](reference/trail-only-planner.original.html). It is built
+the same way as the locomotive dispatch console (`../locomotive-dispatch`): Vite, plain JS modules split
+into `src/core` (pure logic, runs in Node) and `src/ui` (DOM), one self-contained `dist/index.html`, and
+Cloudflare Pages Functions for the login and the shared state.
+
+## Quick start
+
+```bash
+npm install
+npm run dev        # local dev server (no shared state: saved in the browser)
+npm run build      # -> dist/index.html (single file, opens from disk or by email)
+npm test           # unit tests, incl. the 21 self-tests of the v1.4 spec, pinned to UTC
+npm run test:e2e   # builds, then parity with the original, accountability, hosted two-planner sync
+```
+
+The e2e scripts use Playwright's Chromium (Edge on Windows). `E2E_CHANNEL` or `E2E_EXECUTABLE`
+(a Chromium binary) override it. Each script takes an optional screenshot folder:
+`node tests/e2e/accountability.mjs shots/`.
+
+## What it does (unchanged from v1.4)
+
+1. **Triage Workbench**: every unit on the LMS *Trail Only Preformatted Report* (.xlsx or .csv, strict
+   17-column schema), deduplicated, tiered T1–T6, given a planner decision and a pit slot at one of the
+   10 shops; 8 KPI cards, 7 multi-select filters, inline ✓ Commit / quick-fix / yard-hold buttons.
+2. **Regional LRC Email Dispatch**: day-first Outlook tables per shop mailbox, copy as rich HTML, CSV.
+3. **Shift Compliance Auditor**: yesterday's allocated units scored Closed / Staged / Escaped.
+4. **Linepoint Shop Truck**: T5/T6 units a mobile truck can fix.
+5. **Compare 2 Reports**: notes newly generated, closed and still open.
+Plus pit capacity / carryover, the hash-stamped `.json` shift handoff, and **Verify Rules (21/21)**.
+
+## What the rebuild adds: accountability
+
+* **Who is planning?** On first open each browser asks for the planner's name (header chip to change it).
+* **Every change is logged** with name and time: commitments and withdrawals, quick-fix confirmations,
+  yard holds, manual shop, notes, pit capacity, shift date, winter priority, report loads, audit baseline.
+* **"Committed by"** shows on the triage and shop-truck rows (`✓ Committed · Dana · Dec 11, 14:03`) and in
+  the LRC email (`[COMMITTED — Dana]`), so a shop knows whom to call.
+* **6. Accountability** tab: commitments in force with owner, age and today's status (open, at the target
+  shop, or *cleared from the report*, i.e. addressed); **priority units without an owner** (FRA overdue, or a
+  pit slot today/tomorrow, not committed) with a one-click commit; per-planner summary and filter; the
+  searchable activity log; CSV export.
+* **Inspector** shows the unit's accountability history.
+* **Nothing is lost on reload**: report, commitments, caps and the log are kept in localStorage
+  (the original reset on every reload).
+
+Commitments live on the unit, so they carry over when the next day's report is loaded; a committed unit
+that is no longer on the report shows as addressed until someone releases it.
+
+## Hosting on Cloudflare Pages (same as the dispatch console)
+
+Create a second Pages project from this repository:
+
+| Setting | Value |
+|---|---|
+| Root directory | `trail-only-planner` |
+| Build command | `npm run build` |
+| Build output | `dist` |
+| Variables | `AUTH_USER`, `AUTH_PASS` (the login, as for the dispatch console) |
+| KV binding | `TRAIL_KV` → a new KV namespace (Storage & Databases → KV) |
+
+Pages picks up `functions/` automatically:
+
+* `functions/_middleware.js`: HTTP Basic Auth on the whole site (refuses everything if the variables are unset).
+* `functions/api/state.js`: the shared plan. `GET` → `{ rev, state }` (`?since=rev` → 204 when unchanged);
+  `PATCH { by, ops, entries }` applies per-key ops (`src/core/shared.js`) and writes the log entries.
+  KV keys: `state`, and one `log:<ISO time>:<rev>:<id>` per change.
+* `functions/api/activity.js`: `GET ?from&to` (UTC days, default last 14) → the log, oldest first.
+
+Shared: the loaded report, shift date, winter priority, pit capacity, every unit override (commitments,
+notes, holds, manual shop, quick fixes) and the audit baseline. Per browser: filters, open tab, LRC email
+toggles. A change is sent about 1.2 s after it is made; other planners' changes arrive every 30 s and when
+the tab comes back into view, and wait while you are typing or a dialog is open. Edits to different units
+merge; KV has no compare-and-swap, so two edits to the same unit in the same instant keep the later one.
+Without the KV binding the API answers 503 and the planner works on its own (saved in the browser).
+Opened from disk, everything is saved in that browser only.
+
+Free plan budget: each change costs 2 KV writes (state + log), so about 500 changes a day.
+
+## Layout
+
+```
+data/sample-2026-12-02.json   built-in Dec 02 report (.xlsx base64 + .csv) used by the sample and self-tests
+src/core/   constants, xml (xlsx reader), ingest (M1), canonicalize (M2), classify (M3), allocate (M4),
+            vault (M5), compliance (M7), noteDiff (M8), filters, format, lrcHtml, exports, selfTests,
+            shared (shared state + log), accountability
+src/ui/     app (composition root), state, triage, dashboard, inspector, lrcView, complianceView,
+            shopTruckView, compareView, modal, selfTestDrawer, accountabilityView, identity,
+            persist (localStorage), sharedState (save / sync / log)
+functions/  Pages Functions
+tests/      unit (Vitest) and e2e (Playwright: parity, accountability, shared)
+```
+
+## Verification
+
+* `tests/unit/selfTests.test.js` runs AT-01..AT-21 in Node. **AT-05 was failing in the original** (it
+  compared slot ranks in report order, CN2986 #2 before CN3066 #1); the rebuild sorts by rank, so 21/21 pass.
+* `tests/e2e/parity.mjs` drives the original and the rebuild side by side (KPI cards, filters, sort,
+  inline buttons, Inspector, capacity, every LRC email, a next-day report, the audit, the note diff and all
+  exports) and compares the HTML: 200 checks. The only normalised differences are the "committed by" texts.
+* The .xlsx reader no longer needs the browser's DOMParser (`src/core/xml.js`), so ingest runs in Node too.
+
+## Storage keys (localStorage)
+
+| Key | Contents |
+|---|---|
+| `trail-planner.planner.v1` | the planner's name |
+| `trail-planner.plan.v1` | report rows, shift date, winter priority, caps, overrides, audit baseline, LRC toggles |
+| `trail-planner.activity.v1` | accountability log (last 5,000 entries) |
+| `trail-planner.sync-base.v1` | hosted: last synced server state, so unsent changes survive a reload |
+| `trail-planner.outbox.v1` | hosted: log entries not yet sent |

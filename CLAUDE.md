@@ -237,3 +237,12 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
 * Keep model identifiers out of commits and files.
 * The user's style: short requests that build on the previous feature. Infer sensible
   dispatcher-workflow defaults, state the assumptions made, and offer to adjust.
+
+# Second app: Trail-Only Shop Planner (`trail-only-planner/`)
+
+Rebuild of Tim's Gemini single-file planner (original in `trail-only-planner/reference/`), same stack and
+Cloudflare Pages setup as above (Basic Auth middleware, KV binding **`TRAIL_KV`**, `api/state` + `api/activity`).
+`trail-only-planner/README.md` is its guide. Commands are the same (`npm test`, `npm run test:e2e`: parity,
+accountability, shared). Its accountability log, "committed by" and the Accountability tab are the rebuild's
+additions; `tests/e2e/parity.mjs` normalises only those. The repository is public: do not commit real LMS
+reports beyond the built-in Dec 02 sample.

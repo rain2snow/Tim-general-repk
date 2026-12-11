@@ -1,0 +1,88 @@
+/**
+ * Hosted planner: dist served behind the real Pages Functions (login, api/state, api/activity) over an
+ * in-memory KV. Two planners, Ann and Bo, in separate browsers: the first one seeds the shared plan,
+ * commitments and notes reach the other with the right name, edits to different units merge, and the
+ * accountability log holds both. Polls are triggered directly instead of waiting 30 s.
+ *
+ *   node tests/e2e/shared.mjs [screenshot-dir]
+ */
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch, asPlanner } from './launch.mjs';
+import { startPages, LOGIN } from './pages.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+let failures = 0;
+const check = (ok, msg) => { if (!ok) { failures++; console.error('  ✗ ' + msg); } else console.log('  ✓ ' + msg); };
+
+const pages = await startPages(root);
+const browser = await launch();
+const errors = [];
+
+// without the login the site is closed
+check((await fetch(pages.origin)).status === 401, 'the site asks for a login');
+
+async function planner(name) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: shots ? 2 : 1, httpCredentials: LOGIN });
+  await asPlanner(ctx, name);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+  await page.goto(pages.origin);
+  await page.waitForFunction(() => document.getElementById('kpiTotalUnits').textContent !== '0');
+  return page;
+}
+const sync = (p) => p.evaluate(async () => { await window.trailPlanner.flushNow(); await window.trailPlanner.pollNow(); }).then(() => p.waitForTimeout(100));
+const serverState = async () => JSON.parse(pages.kv.values.get('state') || 'null');
+
+const ann = await planner('Ann');
+await sync(ann);
+check(/^Shared with everyone/.test(await ann.textContent('#syncBadge')), 'hosted: changes are shared');
+const seeded = await serverState();
+check(seeded && seeded.state.report.current.rows.length === 112, 'the first planner seeds the shared plan with the report');
+
+await ann.click('#triageTableBody button[data-inline-act="confirmaddressed"][data-unit="CN2323"]');
+await sync(ann);
+check((await serverState()).state.overrides.CN2323.confirmedAddressed === true, 'a commitment reaches the server');
+
+const bo = await planner('Bo');
+await sync(bo);
+const boRow = await bo.textContent('#triageTableBody tr[data-unit-id="CN2323"] .defect-cell');
+check(/✓ Committed · Ann · /.test(boRow), 'the second planner sees Ann\'s commitment with her name');
+
+// both edit different units, then both sync: nothing is lost
+await bo.click('#triageTableBody tr[data-unit-id="CN2821"]');
+await bo.fill('#ovPlannerNote', 'MAC pit 3 after 18:00');
+await bo.press('#ovPlannerNote', 'Tab');
+await bo.click('#closeInspectorBtn');
+await ann.click('#triageTableBody button[data-inline-act="confirmaddressed"][data-unit="CN5470"]');
+await sync(bo);
+await sync(ann);
+await sync(bo);
+const s = (await serverState()).state.overrides;
+check(s.CN2323?.confirmedAddressed && s.CN5470?.confirmedAddressed && s.CN2821?.plannerNote === 'MAC pit 3 after 18:00', 'edits to different units by two planners merge');
+check(/Shift Note: MAC pit 3 after 18:00/.test(await ann.textContent('#triageTableBody tr[data-unit-id="CN2821"]')), 'Ann sees Bo\'s note');
+check(/✓ Committed · Ann/.test(await bo.textContent('#triageTableBody tr[data-unit-id="CN5470"]')), 'Bo sees Ann\'s second commitment');
+
+// capacity change by Bo reaches Ann
+await bo.click('#toggleCapacityBtn');
+await bo.click('#capacityTableBody button[data-step="1"][data-shop="SYM"][data-field="carryoverOccupied"]');
+await sync(bo);
+await sync(ann);
+check((await ann.inputValue('#capacityTableBody input[data-shop="SYM"][data-num="carryoverOccupied"]')) === '1', 'pit carryover changes are shared');
+check((await ann.textContent('#configHashBadge')) === (await bo.textContent('#configHashBadge')), 'both planners have the same config hash');
+
+await ann.click('.view-tab[data-view="accountability"]');
+const log = await ann.$$eval('#accLogBody tr', (trs) => trs.map((t) => t.textContent));
+check(log.some((r) => /Bo/.test(r) && /Note on CN2821/.test(r)) && log.some((r) => /Ann/.test(r) && /Committed to address CN2323/.test(r)) && log.some((r) => /Bo/.test(r) && /SYM: service carryover 0 → 1/.test(r)), 'the shared log has both planners\' changes');
+const people = await ann.$$eval('#accountabilityPersonFilter option', (os) => os.map((o) => o.value));
+check(people.includes('Ann'), 'planner filter lists who committed');
+if (shots) await ann.screenshot({ path: path.join(shots, 'hosted-accountability.png') });
+
+check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+await browser.close();
+pages.close();
+console.log(failures ? `shared: ${failures} failure(s)` : 'shared: all checks pass');
+process.exit(failures ? 1 : 0);
