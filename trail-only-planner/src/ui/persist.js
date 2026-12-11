@@ -22,7 +22,7 @@ export function savePlan(st) {
   write(PLAN_KEY, {
     fileName: st.fileName, rawRows: st.rawRows, anchorDate: st.anchorDate, winterPriorityActive: st.winterPriorityActive,
     shopConfigs: st.shopConfigs, unitOverrides: st.unitOverrides, previousPlan: st.previousPlan, lrcEmailConfig: st.lrcEmailConfig,
-    commitmentChecks: st.commitmentChecks,
+    commitmentChecks: st.commitmentChecks, previousReport: st.previousReport,
   });
 }
 

@@ -6,15 +6,35 @@ import { escapeHtml, formatStationDisplay } from '../core/format.js';
 import { getFilteredCompareRecords } from '../core/filters.js';
 import { showError, clearError } from './banners.js';
 
+const slotFrom = (fileName, rows) => { const e = NoteDiffEngine.extractNotes(rows); return { fileName, rows, noteCount: e.map.size, unitCount: e.unitIds.size }; };
+
+/**
+ * Default comparison: once a later day's report has replaced an earlier one, File A is the earlier
+ * report and File B today's, until the planner picks files by hand (compareManual).
+ */
+export function autoCompare() {
+  const prev = appState.previousReport;
+  if (appState.compareManual || !prev || !prev.rows || !appState.rawRows.length) return false;
+  const a = appState.compareFileA, b = appState.compareFileB;
+  if (a && b && a.auto && b.auto && a.fileName === prev.fileName && b.fileName === appState.fileName && b.rows === appState.rawRows) return false;
+  appState.compareFileA = Object.assign(slotFrom(prev.fileName, prev.rows), { auto: true });
+  appState.compareFileB = Object.assign(slotFrom(appState.fileName, appState.rawRows), { auto: true });
+  appState.noteDiffResult = NoteDiffEngine.compareReports(appState.compareFileA.rows, appState.compareFileB.rows, appState.compareFileA, appState.compareFileB);
+  return true;
+}
+/** Back to the default yesterday-vs-today comparison. */
+export function useDefaultCompare() { appState.compareManual = false; appState.compareFileA = null; appState.compareFileB = null; autoCompare(); renderCompareView(); }
+
 export function recomputeNoteDiff() { appState.noteDiffResult = (appState.compareFileA && appState.compareFileB) ? NoteDiffEngine.compareReports(appState.compareFileA.rows, appState.compareFileB.rows, appState.compareFileA, appState.compareFileB) : null; renderCompareView(); }
 export async function loadCompareFile(slot, buf, fn) {
   clearError();
-  try { const p = await IngestEngine.ingestBuffer(buf), e = NoteDiffEngine.extractNotes(p.rows); const d = { fileName: fn, rows: p.rows, noteCount: e.map.size, unitCount: e.unitIds.size }; if (slot === 'A') appState.compareFileA = d; else appState.compareFileB = d; recomputeNoteDiff(); }
+  try { const p = await IngestEngine.ingestBuffer(buf), e = NoteDiffEngine.extractNotes(p.rows); const d = { fileName: fn, rows: p.rows, noteCount: e.map.size, unitCount: e.unitIds.size }; appState.compareManual = true; if (slot === 'A') appState.compareFileA = d; else appState.compareFileB = d; recomputeNoteDiff(); }
   catch (err) { showError(`File ${slot} (${fn}): ` + (err.message || String(err))); }
 }
 export function useActiveReportForCompare(slot) {
   if (!appState.rawRows.length) return;
   const e = NoteDiffEngine.extractNotes(appState.rawRows), d = { fileName: appState.fileName, rows: appState.rawRows.slice(), noteCount: e.map.size, unitCount: e.unitIds.size };
+  appState.compareManual = true;
   if (slot === 'A') appState.compareFileA = d; else appState.compareFileB = d; recomputeNoteDiff();
 }
 export function renderCompareTableRows(diff) {
@@ -31,6 +51,11 @@ export function renderCompareTableRows(diff) {
   tbody.innerHTML = html;
 }
 export function renderCompareView() {
+  const prev = appState.previousReport, isAuto = !appState.compareManual && Boolean(appState.compareFileA && appState.compareFileA.auto && appState.compareFileB && appState.compareFileB.auto);
+  const pill = document.getElementById('compareAutoPill'), def = document.getElementById('compareDefaultBtn');
+  pill.style.display = isAuto ? 'inline-flex' : 'none';
+  def.style.display = prev && prev.rows && !isAuto ? 'inline-flex' : 'none';
+  if (prev) def.title = `Compare ${prev.fileName} (previous report) with ${appState.fileName}`;
   document.getElementById('compareSlotCardA').classList.toggle('loaded', Boolean(appState.compareFileA));
   document.getElementById('compareFileLabelA').textContent = appState.compareFileA ? appState.compareFileA.fileName : 'Not loaded';
   document.getElementById('compareMetaA').textContent = appState.compareFileA ? `${appState.compareFileA.noteCount} notes · ${appState.compareFileA.unitCount} units` : '—';

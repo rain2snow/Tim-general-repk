@@ -20,4 +20,5 @@ export const appState = {
   // added by the rebuild
   log: [], commitments: new Map(), accountabilityPerson: 'ALL', accountabilityLogQuery: '',
   commitmentChecks: {}, pendingCommitSnapshot: null, accountabilityCheck: 'LATEST',
+  previousReport: null, compareManual: false,   // the report replaced by a later day's one; Compare defaults to it vs today's
 };

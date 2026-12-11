@@ -21,7 +21,7 @@ import { renderKpis, renderShopOverviewStrip, renderCapacityTable } from './dash
 import { renderMultiSelectFilters, renderTriageExplorer, resetAllExplorerFilters } from './triage.js';
 import { renderComplianceAuditor } from './complianceView.js';
 import { renderShopTruckView } from './shopTruckView.js';
-import { recomputeNoteDiff, loadCompareFile, useActiveReportForCompare, renderCompareTableRows, renderCompareView } from './compareView.js';
+import { recomputeNoteDiff, loadCompareFile, useActiveReportForCompare, renderCompareTableRows, renderCompareView, autoCompare, useDefaultCompare } from './compareView.js';
 import { openInspector, closeInspector, renderInspector, updateSelectedOverride } from './inspector.js';
 import { copyRichLrcHtml, renderLrcGenerator, applyPresetToDays } from './lrcView.js';
 import { triggerBlobDownload, openPortableModal, applyJsonFromModal } from './modal.js';
@@ -73,6 +73,7 @@ export function recomputeAll(opts = {}) {
     appState.auditDateDelta = Canonicalizer.computeAuditDateDelta(appState.anchorDate, appState.previousPlan.anchorDate);
     appState.complianceAuditResult = ComplianceEngine.auditCompliance(appState.previousPlan, appState.plannedUnits, appState.shopConfigs);
   } else { appState.auditDateDelta = null; appState.complianceAuditResult = null; }
+  if (autoCompare()) renderCompareView();
   appState.lastRecomputeMs = performance.now() - t0;
   renderAll();
   if (!opts.fromSync) noteChange();
@@ -97,6 +98,9 @@ export async function loadFromBuffer(buf, fn, opts = {}) {
       const d = Canonicalizer.computeAuditDateDelta(inf, appState.anchorDate);
       if (d.valid && d.deltaDays >= 1) {
         if (!appState.previousPlan) appState.previousPlan = StateVault.exportBundle(appState);
+        // keep the outgoing report: Compare 2 Reports shows it against the new one by default
+        appState.previousReport = { fileName: appState.fileName, anchorDate: appState.anchorDate, rows: appState.rawRows };
+        appState.compareManual = false;
         // a later day's report: check the commitments made on this one (once per report date)
         const done = appState.commitmentChecks[inf];
         if (!done || done.fromDate !== appState.anchorDate) appState.pendingCommitSnapshot = snapshotCommitments({ units: appState.plannedUnits, commitments: appState.commitments, anchorDate: appState.anchorDate, fileName: appState.fileName });
@@ -228,8 +232,9 @@ function wireEvents() {
   bindCmp('A', 'compareDropA', 'compareFileInputA'); bindCmp('B', 'compareDropB', 'compareFileInputB');
   document.getElementById('useActiveAsABtn').addEventListener('click', () => useActiveReportForCompare('A'));
   document.getElementById('useActiveAsBBtn').addEventListener('click', () => useActiveReportForCompare('B'));
-  document.getElementById('swapCompareFilesBtn').addEventListener('click', () => { const t = appState.compareFileA; appState.compareFileA = appState.compareFileB; appState.compareFileB = t; recomputeNoteDiff(); });
-  document.getElementById('clearCompareFilesBtn').addEventListener('click', () => { appState.compareFileA = null; appState.compareFileB = null; appState.noteDiffResult = null; renderCompareView(); });
+  document.getElementById('compareDefaultBtn').addEventListener('click', useDefaultCompare);
+  document.getElementById('swapCompareFilesBtn').addEventListener('click', () => { appState.compareManual = true; const t = appState.compareFileA; appState.compareFileA = appState.compareFileB; appState.compareFileB = t; recomputeNoteDiff(); });
+  document.getElementById('clearCompareFilesBtn').addEventListener('click', () => { appState.compareManual = true; appState.compareFileA = null; appState.compareFileB = null; appState.noteDiffResult = null; renderCompareView(); });
   document.getElementById('compareSearchInput').addEventListener('input', e => { appState.compareSearchQuery = e.target.value; if (appState.noteDiffResult) renderCompareTableRows(appState.noteDiffResult); });
   document.getElementById('compareStatusFilter').addEventListener('change', e => { appState.compareFilterStatus = e.target.value; if (appState.noteDiffResult) renderCompareTableRows(appState.noteDiffResult); });
   document.getElementById('exportCompareCsvBtn').addEventListener('click', () => { if (!appState.noteDiffResult) return; const b = buildCompareDiffCsvString(appState); triggerBlobDownload(`trail-only-note-diff-${appState.anchorDate}-${appState.configHash.slice(1)}.csv`, b.csv, 'text/csv;charset=utf-8'); openPortableModal('compare_csv'); });
@@ -262,6 +267,7 @@ export async function startApp({ sample, server }) {
     appState.unitOverrides = StateVault.cleanOverrides(saved.unitOverrides);
     appState.previousPlan = saved.previousPlan || null;
     if (saved.commitmentChecks && typeof saved.commitmentChecks === 'object') appState.commitmentChecks = saved.commitmentChecks;
+    if (saved.previousReport && Array.isArray(saved.previousReport.rows)) appState.previousReport = saved.previousReport;
     if (saved.lrcEmailConfig && saved.lrcEmailConfig.days && saved.lrcEmailConfig.sections) appState.lrcEmailConfig = saved.lrcEmailConfig;
   }
   initSync({ server, recompute: recomputeAll, renderSync });

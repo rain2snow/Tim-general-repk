@@ -48,6 +48,9 @@ Plus pit capacity / carryover, the hash-stamped `.json` shift handoff, and **Ver
 * **Inspector** shows the unit's accountability history.
 * **5. Compare 2 Reports** also counts **unique locomotives** with new notes (and how many are new to the
   report) and with closed notes (and how many cleared off the report): one locomotive can carry several notes.
+  When a later day's report is loaded, Compare fills itself in: **File A = the report it replaced, File B = the
+  new one** ("Auto: previous report vs today"). Picking files by hand overrides it; **Previous vs Today** brings it
+  back. The previous report is kept (localStorage, and shared as `report.previous` on the hosted site).
 * **Nothing is lost on reload**: report, commitments, caps and the log are kept in localStorage
   (the original reset on every reload).
 

@@ -5,7 +5,8 @@
  * The shared part of the app state is kept as keyed collections, so a change is a list of per-key
  * ops `{ coll, key, value }` (`value: null` deletes) and two planners editing different units never
  * overwrite each other:
- *   report    { current: { fileName, rows } }          the loaded LMS report (raw 17-column rows)
+ *   report    { current: { fileName, rows },            the loaded LMS report (raw 17-column rows)
+ *               previous: { fileName, anchorDate, rows } } the report it replaced (Compare 2 Reports default)
  *   settings  { anchorDate, winterPriorityActive }
  *   shops     { SYM: ShopConfig, ... }                 pit caps, carryover, capability flags
  *   overrides { CN2323: UnitOverride, ... }            commitments, quick fixes, holds, manual shop, notes
@@ -31,6 +32,7 @@ export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function toShared(st) {
   const out = emptyShared();
   if (st.rawRows && st.rawRows.length) out.report.current = { fileName: st.fileName, rows: clone(st.rawRows) };
+  if (st.previousReport && st.previousReport.rows) out.report.previous = clone(st.previousReport);
   out.settings.anchorDate = st.anchorDate;
   out.settings.winterPriorityActive = Boolean(st.winterPriorityActive);
   for (const c of SHOP_CODES) if (st.shopConfigs && st.shopConfigs[c]) out.shops[c] = clone(st.shopConfigs[c]);
@@ -55,6 +57,7 @@ export function fromShared(sh) {
     unitOverrides: clone((s.overrides) || {}),
     previousPlan: (s.audit && s.audit.previousPlan) || null,
     commitmentChecks: clone(s.checks || {}),
+    previousReport: (s.report && s.report.previous) || null,
   };
 }
 
@@ -95,7 +98,7 @@ export function opError(op) {
   if (v === null) return '';
   switch (op.coll) {
     case 'report':
-      if (op.key !== 'current') return 'report key must be "current".';
+      if (op.key !== 'current' && op.key !== 'previous') return 'report key must be "current" or "previous".';
       if (!isObj(v) || typeof v.fileName !== 'string' || !Array.isArray(v.rows)) return 'report needs { fileName, rows }.';
       if (!v.rows.every((r) => Array.isArray(r) && r.length === CANONICAL_HEADERS.length && r.every((c) => typeof c === 'string'))) return `report rows must be lists of ${CANONICAL_HEADERS.length} text cells.`;
       return '';
@@ -162,6 +165,8 @@ export function describeOps(ops, before) {
     } else if (op.coll === 'settings') {
       if (op.key === 'anchorDate') out.push({ unit: null, kind: 'SETTING', text: `Shift date ${old || '—'} → ${v || '—'}` });
       else out.push({ unit: null, kind: 'SETTING', text: `Winter cab priority ${v ? 'on' : 'off'}` });
+    } else if (op.coll === 'report' && op.key === 'previous') {
+      // kept for Compare 2 Reports; the new report's own line says what was loaded
     } else if (op.coll === 'report') {
       out.push({ unit: null, kind: 'REPORT', text: v ? `Loaded report ${v.fileName} (${v.rows.length} rows)` : 'Removed the loaded report' });
     } else if (op.coll === 'audit') {

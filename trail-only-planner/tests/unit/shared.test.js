@@ -9,7 +9,7 @@ describe('shared state', () => {
   it('round-trips the app state', () => {
     const st = app({ unitOverrides: { CN1: { confirmedAddressed: true } }, previousPlan: { anchorDate: '2026-12-01', plannedUnits: [] } });
     const back = fromShared(toShared(st));
-    expect(back).toEqual({ fileName: 'r.xlsx', rawRows: st.rawRows, anchorDate: '2026-12-02', winterPriorityActive: true, shopConfigs: st.shopConfigs, unitOverrides: st.unitOverrides, previousPlan: st.previousPlan, commitmentChecks: {} });
+    expect(back).toEqual({ fileName: 'r.xlsx', rawRows: st.rawRows, anchorDate: '2026-12-02', winterPriorityActive: true, shopConfigs: st.shopConfigs, unitOverrides: st.unitOverrides, previousPlan: st.previousPlan, commitmentChecks: {}, previousReport: null });
   });
   it('diffs one op per changed key and applies idempotently', () => {
     const a = toShared(app()), b = toShared(app({ unitOverrides: { CN1: { confirmedAddressed: true } }, winterPriorityActive: false }));
@@ -35,6 +35,9 @@ describe('shared state', () => {
     expect(opError({ coll: 'overrides', key: 'CN1', value: { manualShopOverride: 'XYZ' } })).toMatch(/manualShopOverride/);
     expect(opError({ coll: 'settings', key: 'anchorDate', value: '12/02/2026' })).toMatch(/YYYY-MM-DD/);
     expect(opError({ coll: 'report', key: 'current', value: { fileName: 'a', rows: [['x']] } })).toMatch(/17 text cells/);
+    expect(opError({ coll: 'report', key: 'previous', value: { fileName: 'a', anchorDate: '2026-12-01', rows: [] } })).toBe('');
+    expect(opError({ coll: 'report', key: 'older', value: { fileName: 'a', rows: [] } })).toMatch(/current" or "previous/);
+    expect(describeOps([{ coll: 'report', key: 'previous', value: { fileName: 'a', rows: [] } }], emptyShared())).toEqual([]);
     expect(opError({ coll: 'audit', key: 'previousPlan', value: { anchorDate: '2026-12-01' } })).toBe('');
   });
 });

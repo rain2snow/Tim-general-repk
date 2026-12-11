@@ -70,6 +70,7 @@ function setLocal(sh) {
   appState.unitOverrides = StateVault.cleanOverrides(s.unitOverrides);
   appState.previousPlan = s.previousPlan;
   appState.commitmentChecks = s.commitmentChecks;
+  appState.previousReport = s.previousReport;
 }
 
 function appendLog(entries) {

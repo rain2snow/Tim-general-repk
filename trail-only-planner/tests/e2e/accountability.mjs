@@ -87,6 +87,17 @@ await page.click('.view-tab[data-view="accountability"]');
 const cleared = await page.textContent('#accCommitBody');
 check(/CN2323.*Cleared from report/.test(cleared), 'a committed unit off the next report shows as cleared (addressed)');
 
+// Compare 2 Reports is filled in with the previous report (A) and today's (B)
+await page.click('.view-tab[data-view="compare"]');
+check((await page.textContent('#compareFileLabelA')).includes('Dec 02') && (await page.textContent('#compareFileLabelB')).includes('Dec 03'), 'compare defaults to the previous report vs today');
+check(await page.isVisible('#compareAutoPill') && (await page.textContent('#compareChangesCount')) === '7' && /Unique Locos, New Notes2/.test(await page.textContent('#compareSummaryStrip')), 'the default comparison is shown and counted');
+await page.click('#swapCompareFilesBtn');
+check(!(await page.isVisible('#compareAutoPill')) && await page.isVisible('#compareDefaultBtn') && (await page.textContent('#compareFileLabelA')).includes('Dec 03'), 'picking files by hand replaces the default');
+await page.click('#compareDefaultBtn');
+check((await page.textContent('#compareFileLabelA')).includes('Dec 02') && await page.isVisible('#compareAutoPill'), '"Previous vs Today" restores the default');
+await shot('compare-default.png');
+await page.click('.view-tab[data-view="accountability"]');
+
 // the next-day check scored each of yesterday's 4 commitments
 check((await page.textContent('#accountabilityMissed')) === '1 missed', 'the tab flags 1 missed commitment');
 const strip = await page.textContent('#accCheckStrip');
