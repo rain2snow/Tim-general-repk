@@ -69,20 +69,56 @@ check(!(await page.isVisible('#identityModal')), 'the name is remembered');
 await page.click('.view-tab[data-view="accountability"]');
 check((await page.textContent('#accountabilityCount')) === '3' && (await page.$$('#accLogBody tr')).length === 4, 'commitments and the log survive a reload');
 
-// next day: CN2323 has been repaired and is gone from the report
+// CN3066 is committed too; on the next report it has left on a road train (missed)
+await page.click('.view-tab[data-view="explorer"]');
+await page.fill('#searchInput', 'CN3066');
+await page.click('#triageTableBody button[data-inline-act="confirmaddressed"][data-unit="CN3066"]');
+await page.fill('#searchInput', '');
+await page.locator('#searchInput').blur();
+await flush();
+await page.click('.view-tab[data-view="accountability"]');
+check(await page.isVisible('#accCheckEmpty') && !(await page.isVisible('#accountabilityMissed')), 'no next-day check before the next report');
+
+// next day: CN2323 and CN2821 have been repaired and are gone from the report
 await page.setInputFiles('#reportFileInput', { name: 'Trail Only Preformatted Report-Dec 03 2026-0812.csv', mimeType: 'text/csv', buffer: Buffer.from(nextDayCsv()) });
 await page.waitForFunction(() => document.getElementById('activeDatasetLabel').textContent.includes('Dec 03'));
 await flush();
 await page.click('.view-tab[data-view="accountability"]');
 const cleared = await page.textContent('#accCommitBody');
 check(/CN2323.*Cleared from report/.test(cleared), 'a committed unit off the next report shows as cleared (addressed)');
+
+// the next-day check scored each of yesterday's 4 commitments
+check((await page.textContent('#accountabilityMissed')) === '1 missed', 'the tab flags 1 missed commitment');
+const strip = await page.textContent('#accCheckStrip');
+check(/Commitments Checked4/.test(strip) && /Closed2/.test(strip) && /At Shop, Not Closed1/.test(strip) && /Missed1/.test(strip) && /Closed Rate50%/.test(strip), 'check summary: 4 checked, 2 closed, 1 at shop, 1 missed');
+const checkRows = await page.$$eval('#accCheckBody tr', (trs) => trs.map((t) => t.textContent));
+check(checkRows.length === 4 && /^CN3066.*Dana Planner.*Missed.*Missed 1 day running.*Q11651-02/.test(checkRows[0]) && /CN5470.*At shop, not closed yet/.test(checkRows[1]) && checkRows.slice(2).every((t) => /Closed.*Off the report/.test(t)), 'each unit is closed, at shop or missed, missed first');
+check(/Dana Planner4211\s*50%/.test(await page.textContent('#accTrackBody')), 'the planner\'s track record');
+check(/CN3066.*Missed 1 day running/.test(await page.textContent('#accCommitBody')), 'the missed commitment carries over, flagged');
+check(/Next-day check of Dec 2 commitments against the Dec 3 report: 2 closed, 1 at shop, 1 missed/.test(await page.textContent('#accLogBody')), 'the check is in the activity log');
+await page.evaluate(() => { document.getElementById('accCheckHead').scrollIntoView(); window.scrollBy(0, -330); });
+await shot('next-day-check.png');
+await page.click('#accCheckBody tr[data-unit-id="CN3066"]');
+const h3066 = await page.textContent('#inspHistory');
+check(/Check: missed/.test(h3066) && /Dec 2 commitment \(committed by Dana Planner\) on the Dec 3 report: missed/.test(h3066), 'the unit history shows the missed check');
+await shot('next-day-check-history.png');
+await page.click('#closeInspectorBtn');
+await page.click('#exportCheckCsvBtn');
+const ccsv = await page.$eval('#portableTextarea', (t) => t.value);
+check(ccsv.startsWith('CHECK_DATE,COMMITTED_ON,UNIT_ID') && /2026-12-03,2026-12-02,CN3066,Dana Planner,.*Missed/.test(ccsv), 'next-day check CSV export');
+await page.click('#closePortableModalBtn');
+// loading the same day's report again does not run a second check
+await page.setInputFiles('#reportFileInput', { name: 'Trail Only Preformatted Report-Dec 03 2026-0812.csv', mimeType: 'text/csv', buffer: Buffer.from(nextDayCsv()) });
+await flush();
+await page.click('.view-tab[data-view="accountability"]');
+check((await page.$$eval('#accLogBody tr', (trs) => trs.filter((t) => /Next-day check of/.test(t.textContent)).length)) === 1, 'the same report date is checked once');
 const logText = await page.textContent('#accLogBody');
 check(/Loaded report Trail Only Preformatted Report-Dec 03 2026-0812.csv/.test(logText) && /baseline for the shift compliance audit/.test(logText), 'loading the report and the audit baseline are logged');
 await page.click('#accCommitBody button[data-acc-release="CN2323"]');
 await flush();
-check(/Withdrew the commitment on CN2323/.test(await page.textContent('#accLogBody')) && (await page.textContent('#accountabilityCount')) === '2', 'releasing a cleared commitment is logged');
+check(/Withdrew the commitment on CN2323/.test(await page.textContent('#accLogBody')) && (await page.textContent('#accountabilityCount')) === '3', 'releasing a cleared commitment is logged');
 await page.selectOption('#accountabilityPersonFilter', 'Dana Planner');
-check((await page.$$('#accCommitBody tr')).length === 2, 'filter by planner');
+check((await page.$$('#accCommitBody tr')).length === 3, 'filter by planner');
 
 // the LRC email tells the shop who committed
 await page.click('.view-tab[data-view="lrc"]');

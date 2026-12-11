@@ -105,7 +105,7 @@
           <button type="button" class="view-tab" data-view="compliance" role="tab" aria-selected="false">3. Shift Compliance Auditor (<span id="complianceAuditCount">0</span>)</button>
           <button type="button" class="view-tab" data-view="shoptruck" role="tab" aria-selected="false">4. Linepoint Shop Truck (<span id="shopTruckCount">0</span>)</button>
           <button type="button" class="view-tab" data-view="compare" role="tab" aria-selected="false">5. Compare 2 Reports (<span id="compareChangesCount">0</span>)</button>
-          <button type="button" class="view-tab" data-view="accountability" role="tab" aria-selected="false">6. Accountability (<span id="accountabilityCount">0</span>)</button>
+          <button type="button" class="view-tab" data-view="accountability" role="tab" aria-selected="false">6. Accountability (<span id="accountabilityCount">0</span>)<span id="accountabilityMissed" class="tab-alert" style="display:none;"></span></button>
         </div>
         <div style="display:flex;align-items:center;gap:8px;padding:6px 0;"><span class="muted" id="activeFilterSummary">Showing all 112 locomotives</span><button type="button" class="btn btn-sm" id="quickResetViewBtn" style="display:none;">Show All 112</button></div>
       </div>
@@ -203,6 +203,16 @@
           </div>
         </div>
         <div id="accountabilitySummaryStrip" class="audit-summary-strip"></div>
+        <div class="acc-section-head" id="accCheckHead"><strong>Next-day check</strong><span class="muted" id="accCheckSub"></span>
+          <div class="acc-check-tools"><select id="accCheckSelect" class="filter-select" aria-label="Which next-day check"></select><button type="button" class="btn btn-sm" id="exportCheckCsvBtn">Export Check (.csv)</button></div></div>
+        <div id="accCheckEmpty" class="empty-state" style="display:none;"><h4>No next-day check yet</h4><div>When the next day&rsquo;s LMS report is loaded, every locomotive committed on this report is checked: <strong>Closed</strong> (gone from the report), <strong>At shop</strong> (at the committed shop, not closed yet) or <strong>Missed</strong> (still on the report and not at the shop).</div></div>
+        <div id="accCheckPanel">
+          <div id="accCheckStrip" class="audit-summary-strip"></div>
+          <div class="acc-check-grid">
+            <div class="table-wrap"><table class="data-table interactive-rows" id="accCheckTable"><thead><tr><th>Unit ID</th><th>Committed By</th><th>Outcome</th><th>Committed Shop &amp; Action</th><th>On The Check Report</th><th>Shift Note</th></tr></thead><tbody id="accCheckBody"></tbody></table></div>
+            <div class="table-wrap"><table class="data-table" id="accTrackTable"><thead><tr><th>Planner</th><th class="num">Units</th><th class="num">Closed</th><th class="num">At Shop</th><th class="num">Missed</th><th class="num">Closed %</th></tr></thead><tbody id="accTrackBody"></tbody></table></div>
+          </div>
+        </div>
         <div class="acc-section-head"><strong>Commitments in force</strong><span class="muted" id="accCommitSub"></span></div>
         <div class="table-wrap"><table class="data-table interactive-rows" id="accCommitTable"><thead><tr><th>Unit ID</th><th>Committed By</th><th>When</th><th>Status Today</th><th>Target Shop &amp; Action</th><th>Location / Train</th><th class="num">T/O Hrs</th><th>Defect &amp; Shift Note</th></tr></thead><tbody id="accCommitBody"></tbody></table></div>
         <div id="accCommitEmpty" class="empty-state" style="display:none;"><h4>No commitments yet</h4><div>Click <strong>✓ Commit to Address</strong> on a unit in the Triage Workbench or Shop Truck list. Your name and the time are recorded here.</div></div>

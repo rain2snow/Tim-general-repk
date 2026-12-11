@@ -69,6 +69,7 @@ function setLocal(sh) {
   appState.shopConfigs = s.shopConfigs;
   appState.unitOverrides = StateVault.cleanOverrides(s.unitOverrides);
   appState.previousPlan = s.previousPlan;
+  appState.commitmentChecks = s.commitmentChecks;
 }
 
 function appendLog(entries) {

@@ -244,5 +244,7 @@ Rebuild of Tim's Gemini single-file planner (original in `trail-only-planner/ref
 Cloudflare Pages setup as above (Basic Auth middleware, KV binding **`TRAIL_KV`**, `api/state` + `api/activity`).
 `trail-only-planner/README.md` is its guide. Commands are the same (`npm test`, `npm run test:e2e`: parity,
 accountability, shared). Its accountability log, "committed by" and the Accountability tab are the rebuild's
-additions; `tests/e2e/parity.mjs` normalises only those. The repository is public: do not commit real LMS
+additions; `tests/e2e/parity.mjs` normalises only those. The **next-day commitment check** (`core/commitCheck.js`,
+shared collection `checks` keyed by report date) scores yesterday's commitments closed / at shop / missed when a
+later day's report loads (`loadFromBuffer` snapshots, `recomputeAll` scores). The repository is public: do not commit real LMS
 reports beyond the built-in Dec 02 sample.

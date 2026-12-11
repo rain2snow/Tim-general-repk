@@ -10,17 +10,19 @@
  *   shops     { SYM: ShopConfig, ... }                 pit caps, carryover, capability flags
  *   overrides { CN2323: UnitOverride, ... }            commitments, quick fixes, holds, manual shop, notes
  *   audit     { previousPlan: bundle }                 yesterday's plan for the compliance audit
+ *   checks    { 'YYYY-MM-DD': check }                  next-day commitment checks (core/commitCheck.js)
  *
  * describeOps turns ops into log entries `{ unit, kind, text }`; with who and when added they are the
  * accountability log, and commitmentIndex / unitHistory read it back.
  */
 import { SHOP_SET, SHOP_CODES, FACTORY_SHOPS, CANONICAL_HEADERS } from './constants.js';
+import { checkError, describeCheck } from './commitCheck.js';
 
-export const COLLS = ['report', 'settings', 'shops', 'overrides', 'audit'];
+export const COLLS = ['report', 'settings', 'shops', 'overrides', 'audit', 'checks'];
 const SETTINGS_KEYS = ['anchorDate', 'winterPriorityActive'];
 const MAX_KEY = 60;
 
-export const emptyShared = () => ({ report: {}, settings: {}, shops: {}, overrides: {}, audit: {} });
+export const emptyShared = () => ({ report: {}, settings: {}, shops: {}, overrides: {}, audit: {}, checks: {} });
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -34,6 +36,7 @@ export function toShared(st) {
   for (const c of SHOP_CODES) if (st.shopConfigs && st.shopConfigs[c]) out.shops[c] = clone(st.shopConfigs[c]);
   for (const [id, ov] of Object.entries(st.unitOverrides || {})) out.overrides[id] = clone(ov);
   if (st.previousPlan) out.audit.previousPlan = clone(st.previousPlan);
+  for (const [k, c] of Object.entries(st.commitmentChecks || {})) if (c) out.checks[k] = clone(c);
   return out;
 }
 
@@ -51,6 +54,7 @@ export function fromShared(sh) {
     shopConfigs,
     unitOverrides: clone((s.overrides) || {}),
     previousPlan: (s.audit && s.audit.previousPlan) || null,
+    commitmentChecks: clone(s.checks || {}),
   };
 }
 
@@ -114,6 +118,8 @@ export function opError(op) {
       if (op.key !== 'previousPlan') return 'audit key must be "previousPlan".';
       if (!isObj(v) || typeof v.anchorDate !== 'string') return 'previousPlan needs an anchorDate.';
       return '';
+    case 'checks':
+      return checkError(op.key, v);
     default: return '';
   }
 }
@@ -160,6 +166,8 @@ export function describeOps(ops, before) {
       out.push({ unit: null, kind: 'REPORT', text: v ? `Loaded report ${v.fileName} (${v.rows.length} rows)` : 'Removed the loaded report' });
     } else if (op.coll === 'audit') {
       out.push({ unit: null, kind: 'AUDIT', text: v ? `Set the ${v.anchorDate} plan as the baseline for the shift compliance audit` : 'Cleared the compliance audit baseline' });
+    } else if (op.coll === 'checks') {
+      if (v && !old) out.push(...describeCheck(v));   // a check is written once; trimming old ones is not logged
     }
   }
   return out;

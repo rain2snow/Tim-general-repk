@@ -12,6 +12,7 @@ import { StateVault } from '../core/vault.js';
 import { ComplianceEngine } from '../core/compliance.js';
 import { NoteDiffEngine } from '../core/noteDiff.js';
 import { commitmentIndex } from '../core/shared.js';
+import { snapshotCommitments, scoreCommitments, addCheck } from '../core/commitCheck.js';
 import { runSelfTests } from '../core/selfTests.js';
 import { formatLrcVectorCell, buildLrcShopHtml, buildUnassignedNocExceptionsHtml, buildAllShopsCombinedHtml } from '../core/lrcHtml.js';
 import { buildPlannedCsvString, buildComplianceAuditCsvString, buildShopInstructionsCsvString, buildShopTruckCsvString, buildCompareDiffCsvString } from '../core/exports.js';
@@ -27,7 +28,7 @@ import { triggerBlobDownload, openPortableModal, applyJsonFromModal } from './mo
 import { renderSelfTestsDrawer } from './selfTestDrawer.js';
 import { renderAccountability } from './accountabilityView.js';
 import { loadPlan } from './persist.js';
-import { initIdentity } from './identity.js';
+import { initIdentity, plannerName } from './identity.js';
 import { initSync, noteChange, flushNow, pollNow, resetLogged, sync, syncLabel } from './sharedState.js';
 
 /** Put "committed by / at" from the accountability log on each committed unit (u.commitment). */
@@ -48,12 +49,26 @@ function renderSync() {
   el.title = sync.error ? `Last error: ${sync.error}` : (sync.hosted ? 'Commitments, notes, overrides, pit caps and the loaded report are shared with every planner on this site.' : 'Opened from disk: changes are saved in this browser only.');
 }
 
+/**
+ * Next-day commitment check: loadFromBuffer snapshots the commitments of the outgoing report; once the
+ * new report is allocated, each one is scored closed / at shop / missed and kept in commitmentChecks.
+ */
+function runPendingCommitCheck() {
+  const snap = appState.pendingCommitSnapshot;
+  if (!snap) return;
+  appState.pendingCommitSnapshot = null;
+  const rec = scoreCommitments(snap, { units: appState.plannedUnits, shopConfigs: appState.shopConfigs, anchorDate: appState.anchorDate, fileName: appState.fileName, by: plannerName() || 'unknown', at: new Date().toISOString() });
+  appState.commitmentChecks = addCheck(appState.commitmentChecks, rec);
+  appState.accountabilityCheck = 'LATEST';
+}
+
 export function recomputeAll(opts = {}) {
   const t0 = performance.now();
   appState.configHash = StateVault.computeConfigHash(appState);
   const alloc = TriageAllocator.allocate(Canonicalizer.canonicalizeAndDedup(appState.rawRows, appState.anchorDate), appState);
   appState.plannedUnits = alloc.units; appState.shopStats = alloc.shopStats;
   annotateCommitments();
+  runPendingCommitCheck();
   if (appState.previousPlan) {
     appState.auditDateDelta = Canonicalizer.computeAuditDateDelta(appState.anchorDate, appState.previousPlan.anchorDate);
     appState.complianceAuditResult = ComplianceEngine.auditCompliance(appState.previousPlan, appState.plannedUnits, appState.shopConfigs);
@@ -78,7 +93,15 @@ export async function loadFromBuffer(buf, fn, opts = {}) {
   clearError();
   try {
     const p = await IngestEngine.ingestBuffer(buf), inf = Canonicalizer.parseAnchorFromFilename(fn);
-    if (inf && appState.plannedUnits.length && !appState.previousPlan) { const d = Canonicalizer.computeAuditDateDelta(inf, appState.anchorDate); if (d.valid && d.deltaDays >= 1) appState.previousPlan = StateVault.exportBundle(appState); }
+    if (inf && appState.plannedUnits.length) {
+      const d = Canonicalizer.computeAuditDateDelta(inf, appState.anchorDate);
+      if (d.valid && d.deltaDays >= 1) {
+        if (!appState.previousPlan) appState.previousPlan = StateVault.exportBundle(appState);
+        // a later day's report: check the commitments made on this one (once per report date)
+        const done = appState.commitmentChecks[inf];
+        if (!done || done.fromDate !== appState.anchorDate) appState.pendingCommitSnapshot = snapshotCommitments({ units: appState.plannedUnits, commitments: appState.commitments, anchorDate: appState.anchorDate, fileName: appState.fileName });
+      }
+    }
     appState.rawRows = p.rows; appState.fileName = fn; if (inf) appState.anchorDate = inf;
     appState.outdatedStatus = Canonicalizer.checkOutdatedReport(fn, p.rows); appState.outdatedDismissed = false; recomputeAll({ fromSync: Boolean(opts.silent) });
   } catch (err) { showError(err.message || String(err)); }
@@ -102,6 +125,8 @@ function toggleCommit(uid) {
 function wireAccountability() {
   document.getElementById('accountabilityPersonFilter').addEventListener('change', (e) => { appState.accountabilityPerson = e.target.value; renderAccountability(); });
   document.getElementById('accLogSearch').addEventListener('input', (e) => { appState.accountabilityLogQuery = e.target.value; renderAccountability(); });
+  document.getElementById('accCheckSelect').addEventListener('change', (e) => { appState.accountabilityCheck = e.target.value; renderAccountability(); });
+  document.getElementById('exportCheckCsvBtn').addEventListener('click', () => { openPortableModal('check_csv'); triggerBlobDownload(`trail-only-next-day-check-${appState.anchorDate}-${appState.configHash.slice(1)}.csv`, document.getElementById('portableTextarea').value, 'text/csv;charset=utf-8'); });
   document.getElementById('exportAccountabilityCsvBtn').addEventListener('click', () => { openPortableModal('accountability_csv'); triggerBlobDownload(`trail-only-accountability-${appState.anchorDate}-${appState.configHash.slice(1)}.csv`, document.getElementById('portableTextarea').value, 'text/csv;charset=utf-8'); });
   const view = document.getElementById('accountabilityView');
   view.addEventListener('click', (e) => {
@@ -236,6 +261,7 @@ export async function startApp({ sample, server }) {
     if (saved.shopConfigs) appState.shopConfigs = Object.assign(StateVault.cloneFactoryShops(), saved.shopConfigs);
     appState.unitOverrides = StateVault.cleanOverrides(saved.unitOverrides);
     appState.previousPlan = saved.previousPlan || null;
+    if (saved.commitmentChecks && typeof saved.commitmentChecks === 'object') appState.commitmentChecks = saved.commitmentChecks;
     if (saved.lrcEmailConfig && saved.lrcEmailConfig.days && saved.lrcEmailConfig.sections) appState.lrcEmailConfig = saved.lrcEmailConfig;
   }
   initSync({ server, recompute: recomputeAll, renderSync });

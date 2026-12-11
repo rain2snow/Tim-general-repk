@@ -19,4 +19,5 @@ export const appState = {
   sortKey: 'tier', sortAsc: true, selectedUnitId: null, selectedLrcShop: 'SYM', modalMode: 'json',
   // added by the rebuild
   log: [], commitments: new Map(), accountabilityPerson: 'ALL', accountabilityLogQuery: '',
+  commitmentChecks: {}, pendingCommitSnapshot: null, accountabilityCheck: 'LATEST',
 };

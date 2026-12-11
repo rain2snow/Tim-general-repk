@@ -52,6 +52,28 @@ Plus pit capacity / carryover, the hash-stamped `.json` shift handoff, and **Ver
 Commitments live on the unit, so they carry over when the next day's report is loaded; a committed unit
 that is no longer on the report shows as addressed until someone releases it.
 
+### Next-day commitment check
+
+When a report dated a later day than the current one is loaded (drop zone or file picker), every
+locomotive committed on the outgoing report is scored against the new one (`src/core/commitCheck.js`):
+
+| Outcome | Meaning |
+|---|---|
+| **Closed** | no longer on the trail-only report (the defect was closed in SAP-PM) |
+| **At shop, not closed yet** | still on the report, but at the shop it was committed to (direct, or metro hub when transfer is on) |
+| **Missed** | still on the report and not at that shop |
+
+* The check is kept per new report date (newest 30), shared with every planner on the hosted site, and
+  runs once per report date: re-loading the same day's report does not score it again.
+* **6. Accountability → Next-day check**: the latest check (or any earlier one, or all of them) with
+  closed / at shop / missed counts and closed rate, a row per unit (who committed, when, the committed shop
+  and where it is now), and each planner's **track record**. The planner filter applies.
+* The tab shows a red **"N missed"** flag; a missed commitment stays in force and shows
+  **"Missed N days running"** until it is closed or released.
+* The activity log gets one summary line and a line per unit (**Check: closed / at shop / missed**), which
+  also show in the Inspector history. **Export Check (.csv)** exports the selected check(s).
+* The committer and time come from the log; a commitment made before logging started shows as *Not recorded*.
+
 ## Hosting on Cloudflare Pages (same as the dispatch console)
 
 Create a second Pages project from this repository:
@@ -88,12 +110,12 @@ Free plan budget: each change costs 2 KV writes (state + log), so about 500 chan
 data/sample-2026-12-02.json   built-in Dec 02 report (.xlsx base64 + .csv) used by the sample and self-tests
 src/core/   constants, xml (xlsx reader), ingest (M1), canonicalize (M2), classify (M3), allocate (M4),
             vault (M5), compliance (M7), noteDiff (M8), filters, format, lrcHtml, exports, selfTests,
-            shared (shared state + log), accountability
+            shared (shared state + log), accountability, commitCheck (next-day check)
 src/ui/     app (composition root), state, triage, dashboard, inspector, lrcView, complianceView,
             shopTruckView, compareView, modal, selfTestDrawer, accountabilityView, identity,
             persist (localStorage), sharedState (save / sync / log)
 functions/  Pages Functions
-tests/      unit (Vitest) and e2e (Playwright: parity, accountability, shared)
+tests/      unit (Vitest) and e2e (Playwright: parity, accountability incl. the next-day check, shared)
 ```
 
 ## Verification
@@ -110,7 +132,7 @@ tests/      unit (Vitest) and e2e (Playwright: parity, accountability, shared)
 | Key | Contents |
 |---|---|
 | `trail-planner.planner.v1` | the planner's name |
-| `trail-planner.plan.v1` | report rows, shift date, winter priority, caps, overrides, audit baseline, LRC toggles |
+| `trail-planner.plan.v1` | report rows, shift date, winter priority, caps, overrides, audit baseline, next-day checks, LRC toggles |
 | `trail-planner.activity.v1` | accountability log (last 5,000 entries) |
 | `trail-planner.sync-base.v1` | hosted: last synced server state, so unsent changes survive a reload |
 | `trail-planner.outbox.v1` | hosted: log entries not yet sent |
