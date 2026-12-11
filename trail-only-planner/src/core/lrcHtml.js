@@ -78,6 +78,7 @@ export function buildLrcShopHtml(shopCode, stO, uO, sO, pre) {
     if (d === 'DAY_0' && gd.sepAll.length) daysHtml += `<table style="width:100%;border-collapse:collapse;margin:10px 0 4px;"><tr><td style="color:#1E40AF;background-color:#EFF6FF;border:1px solid #BFDBFE;padding:6px 8px;font-weight:bold;">Day 0 Separated Watch — Outbound-Assigned in Yard Now (0d) · Reaches Downstream Repair Location if Missed (${gd.sepAll.length})</td></tr></table><table style="width:100%;border-collapse:collapse;font-size:12px;">${OUTLOOK_TABLE_HEAD}${renderOutlookTableRows(gd.sepAll, false, '', true)}</table>`;
     for (const s of LRC_POOL_KEYS) {
       if (!cfg.sections[s]) continue;
+      if (!gd[s].p.length) continue;   // rebuild: a section with no units is left out of the email
       const sepForS = d === 'DAY_0' ? gd[s].s.length : 0;
       const exclSuffix = sepForS > 0 ? ` (Excl. ${sepForS} Outbound w/ Backup Above)` : '';
       const h = s === 'SEC_A' ? `Section A — Service-Track Prep (${gd[s].p.length})${exclSuffix}` : (s === 'SEC_B' ? `Section B — Heavy Shop Bay (${gd[s].p.length})${exclSuffix}` : `Section C — Highlighted Exceptions (${gd[s].p.length})${exclSuffix}`);
@@ -90,7 +91,7 @@ export function buildUnassignedNocExceptionsHtml(unList, stO) {
   const st = stO, cfg = st.lrcEmailConfig || StateVault.cloneDefaultLrcEmailConfig();
   if (!hasAtLeastOneDayAndSection(cfg)) return `<table style="width:100%;border-collapse:collapse;"><tr><td style="padding:20px;text-align:center;"><strong>No sections selected</strong></td></tr></table>`;
   let body = '';
-  if (cfg.sections.SEC_C) for (const d of DAY_BUCKET_KEYS) { if (!cfg.days[d]) continue; const r = unList.filter(u => u.dayBucket === d); body += `<h4 style="margin:12px 0 6px;">${escapeHtml(buildDayBannerTitle(d, st.anchorDate))} (${r.length})</h4><table style="width:100%;border-collapse:collapse;font-size:12px;">${OUTLOOK_TABLE_HEAD}${renderOutlookTableRows(r, true, `None scheduled for ${DAY_SHORT_LABELS[d]}.`, false)}</table>`; }
+  if (cfg.sections.SEC_C) for (const d of DAY_BUCKET_KEYS) { if (!cfg.days[d]) continue; const r = unList.filter(u => u.dayBucket === d); if (!r.length) continue; body += `<h4 style="margin:12px 0 6px;">${escapeHtml(buildDayBannerTitle(d, st.anchorDate))} (${r.length})</h4><table style="width:100%;border-collapse:collapse;font-size:12px;">${OUTLOOK_TABLE_HEAD}${renderOutlookTableRows(r, true, `None scheduled for ${DAY_SHORT_LABELS[d]}.`, false)}</table>`; }
   const visUn = cfg.sections.SEC_C ? unList.filter(u => cfg.days[u.dayBucket]).length : 0;
   const stamp = StateVault.formatLrcEmailAuditStamp(st, st.configHash || StateVault.computeConfigHash(st));
   return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:12px;"><table style="width:100%;border-collapse:collapse;"><tr><td style="background-color:#991B1B;color:#FFFFFF;padding:10px 12px;font-weight:bold;">NOC / MP NETWORK EXCEPTIONS — Unassigned (${visUn}/${unList.length})</td></tr></table>${body}<table style="width:100%;border-collapse:collapse;margin-top:12px;"><tr><td style="padding:6px 10px;background-color:#F5F6F7;border:1px solid #DADCE0;font-family:Consolas,monospace;font-size:11px;color:#52565B;">${escapeHtml(stamp)}</td></tr></table></div>`;

@@ -46,6 +46,8 @@ Plus pit capacity / carryover, the hash-stamped `.json` shift handoff, and **Ver
   pit slot today/tomorrow, not committed) with a one-click commit; per-planner summary and filter; the
   searchable activity log; CSV export.
 * **Inspector** shows the unit's accountability history.
+* **LRC emails leave out empty sections**: a Section A / B / C (or a NOC exceptions day) with no units is not
+  printed, instead of a "None scheduled" table. The day banner still shows its unit count. Self-test AT-14 checks this.
 * **5. Compare 2 Reports** also counts **unique locomotives** with new notes (and how many are new to the
   report) and with closed notes (and how many cleared off the report): one locomotive can carry several notes.
   When a later day's report is loaded, Compare fills itself in: **File A = the report it replaced, File B = the

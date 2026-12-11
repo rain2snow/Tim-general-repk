@@ -44,13 +44,15 @@ function normalise(html) {
     .replace(/\[COMMITTED — [^\]]*\]/g, '[COMMITTED]')
     // compare 2 reports: unique locomotives with new / closed notes (strip boxes and CSV footer)
     .replace(/<div class="audit-stat-box rb-loco-stat">.*?<\/span><\/div>/g, '')
+    // LRC email: the rebuild leaves out sections with no units (the original printed "None scheduled ...")
+    .replace(/<h4[^>]*>[^<]*\(0\)[^<]*<\/h4><table[^>]*>.*?None scheduled[^<]*<\/td><\/tr>(?:<\/tbody>)?<\/table>/g, '')
     .replace(/ \| Locomotives: \d+ with new notes \(\d+ new to report\), \d+ with closed notes \(\d+ cleared off report\)/g, '');
 }
 
 async function same(label, read) {
   checks++;
   const [a, b] = await Promise.all([read(orig.page), read(re.page)]);
-  const na = typeof a === 'string' ? a : JSON.stringify(a), nb = normalise(typeof b === 'string' ? b : JSON.stringify(b));
+  const na = normalise(typeof a === 'string' ? a : JSON.stringify(a)), nb = normalise(typeof b === 'string' ? b : JSON.stringify(b));
   if (na !== nb) {
     let i = 0; while (i < na.length && na[i] === nb[i]) i++;
     fail(`${label} differs at ${i}:\n      original: ${JSON.stringify(na.slice(Math.max(0, i - 80), i + 120))}\n      rebuilt:  ${JSON.stringify(nb.slice(Math.max(0, i - 80), i + 120))}`);
@@ -100,6 +102,8 @@ checks++;
 for (let i = 0; i < ta.length; i++) {
   // AT-05 is fixed in the rebuild (the original compared slot ranks in report order and failed on its own sample)
   if (ta[i].id === 'AT-05') { if (ta[i].passed || !tb[i].passed) fail('AT-05: expected original FAIL, rebuilt PASS'); continue; }
+  // AT-14: the rebuild leaves empty LRC sections out, so KIR's email has no "None scheduled" line (kirNone=false) and still passes
+  if (ta[i].id === 'AT-14') { if (!ta[i].passed || !tb[i].passed || tb[i].detail !== ta[i].detail.replace('kirNone=true', 'kirNone=false')) fail('AT-14: ' + JSON.stringify(tb[i])); continue; }
   if (JSON.stringify(ta[i]) !== JSON.stringify(tb[i])) fail(`self-test ${ta[i].id}: ${JSON.stringify(ta[i])} vs ${JSON.stringify(tb[i])}`);
 }
 if (tb.filter((x) => x.passed).length !== 21) fail(`rebuilt self-tests: ${tb.filter((x) => x.passed).length}/21`);
