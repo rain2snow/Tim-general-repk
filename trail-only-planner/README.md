@@ -120,8 +120,10 @@ Pages picks up `functions/` automatically:
 
 Shared: the loaded report, shift date, winter priority, pit capacity, every unit override (commitments,
 notes, holds, manual shop, quick fixes) and the audit baseline. Per browser: filters, open tab, LRC email
-toggles. A change is sent about 1.2 s after it is made; other planners' changes arrive every 30 s and when
-the tab comes back into view, and wait while you are typing or a dialog is open. Edits to different units
+toggles. **Nothing is sent or fetched automatically** (it used up the Workers KV free limits): opening the
+page reads `api/state` once, and after that changes wait in the browser (kept across reloads) until the
+planner presses **⇅ Sync (N)** in the header, which sends them and brings in the other planners' changes and
+the log since the last sync. The badge shows "N changes not synced". Edits to different units
 merge; KV has no compare-and-swap, so two edits to the same unit in the same instant keep the later one.
 Without the KV binding the API answers 503 and the planner works on its own (saved in the browser).
 Opened from disk, everything is saved in that browser only.

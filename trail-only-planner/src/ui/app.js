@@ -29,7 +29,7 @@ import { renderSelfTestsDrawer } from './selfTestDrawer.js';
 import { renderAccountability } from './accountabilityView.js';
 import { loadPlan } from './persist.js';
 import { initIdentity, plannerName } from './identity.js';
-import { initSync, noteChange, flushNow, pollNow, resetLogged, sync, syncLabel } from './sharedState.js';
+import { initSync, noteChange, flushNow, pollNow, syncNow, pendingCount, resetLogged, sync, syncLabel } from './sharedState.js';
 
 /** Put "committed by / at" from the accountability log on each committed unit (u.commitment). */
 function annotateCommitments() {
@@ -46,7 +46,21 @@ function renderSync() {
   const s = syncLabel();
   el.textContent = s.text;
   el.className = 'sync-badge' + (s.cls ? ' ' + s.cls : '');
-  el.title = sync.error ? `Last error: ${sync.error}` : (sync.hosted ? 'Commitments, notes, overrides, pit caps and the loaded report are shared with every planner on this site.' : 'Opened from disk: changes are saved in this browser only.');
+  el.title = sync.error ? `Last error: ${sync.error}` : (sync.hosted ? 'Commitments, notes, overrides, pit caps and the loaded report are shared with every planner on this site when you press Sync.' : 'Opened from disk: changes are saved in this browser only.');
+  if (!sync.hosted) return;
+  // hosted: the shared store is only written / read when the planner presses Sync (keeps Workers KV use low)
+  let btn = document.getElementById('syncBtn');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'syncBtn'; btn.className = 'btn btn-dark sync-btn';
+    btn.title = 'Send your changes to the other planners and bring in theirs';
+    btn.addEventListener('click', () => syncNow());
+    el.insertAdjacentElement('afterend', btn);
+  }
+  const n = pendingCount();
+  btn.textContent = sync.status === 'saving' ? 'Syncing…' : (n ? `⇅ Sync (${n})` : '⇅ Sync');
+  btn.disabled = sync.status === 'saving';
+  btn.classList.toggle('sync-pending', n > 0);
 }
 
 /**
@@ -285,5 +299,5 @@ export async function startApp({ sample, server }) {
   window.ComplianceEngine = ComplianceEngine;
   window.NoteDiffEngine = NoteDiffEngine;
   window.DispatchRenderer = { isLrcShopEligible, formatLrcVectorCell, buildLrcShopHtml, buildUnassignedNocExceptionsHtml, buildAllShopsCombinedHtml };
-  window.trailPlanner = { appState, flushNow, pollNow, sync };
+  window.trailPlanner = { appState, flushNow, pollNow, syncNow, sync };
 }

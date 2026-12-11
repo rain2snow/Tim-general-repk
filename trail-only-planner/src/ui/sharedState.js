@@ -7,9 +7,11 @@
  * its own hook, and a burst of keystrokes in a note becomes one change.
  *  - The change is described as accountability log entries (who, when, which unit, what) and kept in
  *    this browser; the plan itself is saved to localStorage, so a reload keeps everything.
- *  - Hosted (Cloudflare Pages with the TRAIL_KV binding): the change goes to api/state as per-key ops
- *    with its log entries. The answer, and a poll every 30 s, bring other planners' changes; this
- *    browser's unsent changes are merged on top of them. api/activity brings everyone's log.
+ *  - Hosted (Cloudflare Pages with the TRAIL_KV binding): nothing is sent or fetched automatically, to keep
+ *    Workers KV use low. Changes wait in this browser (kept across reloads) until the planner presses
+ *    Sync: then they go to api/state as per-key ops with their log entries, other planners' changes come
+ *    back and are merged under this browser's, and api/activity brings everyone's log since the last
+ *    sync. The only automatic KV access is one read of api/state when the page opens.
  * View state (filters, open tab, LRC email toggles) is per browser and never shared.
  */
 import { appState } from './state.js';
@@ -20,7 +22,8 @@ import { plannerName, identityOpen } from './identity.js';
 import { savePlan, loadLog, saveLog, loadBase, saveBase, loadOutbox, saveOutbox, LOG_MAX } from './persist.js';
 
 const API = 'api/state', LOG_API = 'api/activity';
-const DEBOUNCE_MS = 1200, MAX_WAIT_MS = 5000, POLL_MS = 30000;
+const DEBOUNCE_MS = 1200, MAX_WAIT_MS = 5000;
+const LOG_FROM_KEY = 'trail-planner.activity-from.v1';
 
 /** 'local' (this browser only) | 'ok' | 'saving' | 'offline' */
 export const sync = { hosted: false, status: 'local', at: null, error: '' };
@@ -95,9 +98,8 @@ function flush() {
   const entries = logLocal(toShared(appState));
   savePlan(appState);
   if (entries.length) hooks.recompute({ fromSync: true });   // show "committed by" and the new log rows
-  if (!sync.hosted) { hooks.renderSync(); return; }
-  if (entries.length) { outbox.push(...entries); saveOutbox(outbox); }
-  push();
+  if (sync.hosted && entries.length) { outbox.push(...entries); saveOutbox(outbox); }
+  hooks.renderSync();   // hosted: waits for the Sync button
 }
 
 async function push() {
@@ -124,7 +126,6 @@ async function push() {
     hooks.renderSync();
   }
   if (remote) adoptRemote();
-  else if (diffShared(base, toShared(appState)).length) schedule();
 }
 
 /** Take a newer server state, with this browser's unsent changes on top. */
@@ -140,7 +141,6 @@ function adoptRemote() {
   logged = toShared(appState);   // others' changes are in their own log entries, not ours
   savePlan(appState);
   hooks.recompute({ fromSync: true });
-  if (mine.length) schedule();
 }
 
 async function poll() {
@@ -153,19 +153,23 @@ async function poll() {
   } catch (err) { sync.status = 'offline'; sync.error = err.message || String(err); }
   await pullLog();
   if (remote) adoptRemote();
-  if (outbox.length || diffShared(base, toShared(appState)).length) push();
+  if (outbox.length || diffShared(base, toShared(appState)).length) await push();
   hooks.renderSync();
 }
 
 async function pullLog() {
   try {
-    const res = await fetch(LOG_API, { cache: 'no-store' });
+    // only the days since the last pull (the first pull of a browser takes the default 14 days)
+    let from = ''; try { from = localStorage.getItem(LOG_FROM_KEY) || ''; } catch { /* private mode */ }
+    const today = new Date().toISOString().slice(0, 10);
+    const res = await fetch(from && from <= today ? `${LOG_API}?from=${from}&to=${today}` : LOG_API, { cache: 'no-store' });
     if (!res.ok) return;
     const body = await res.json();
     if (body && Array.isArray(body.entries)) {
       const before = appState.log.length;
       appendLog(body.entries);
       if (appState.log.length !== before) hooks.recompute({ fromSync: true, logOnly: true });
+      try { localStorage.setItem(LOG_FROM_KEY, today); } catch { /* private mode */ }
     }
   } catch { /* offline: the local log stays */ }
 }
@@ -184,14 +188,28 @@ export function noteChange() { schedule(); }
 export function resetLogged() {
   logged = toShared(appState);
   savePlan(appState);
-  if (sync.hosted && diffShared(base, logged).length) schedule();
+  hooks.renderSync();
 }
 
-/** Pull other planners' changes now (tests; otherwise every 30 s and when the tab becomes visible). */
+/** Pull other planners' changes now (tests; the Sync button also sends). */
 export const pollNow = () => poll();
 
-/** Write pending changes now (tests, page hide). */
+/** Log and save pending changes in this browser now (tests, page hide). Sends nothing. */
 export function flushNow() { if (timer || firstAt) flush(); return pushing ? new Promise((r) => { const t = setInterval(() => { if (!pushing) { clearInterval(t); r(); } }, 20); }) : Promise.resolve(); }
+
+/** The Sync button: send this browser's changes, then bring everyone else's. */
+let syncing = null;
+export function syncNow() {
+  if (!sync.hosted) return Promise.resolve();
+  if (!syncing) syncing = (async () => { await flushNow(); sync.status = 'saving'; hooks.renderSync(); await poll(); })().finally(() => { syncing = null; if (sync.status === 'saving') sync.status = 'ok'; hooks.renderSync(); });
+  return syncing;
+}
+
+/** Hosted: changes made here that have not been synced yet. */
+export function pendingCount() {
+  if (!sync.hosted) return 0;
+  return Math.max(outbox.length, diffShared(base, toShared(appState)).length);
+}
 
 /**
  * Start saving / sharing. `server` is fetchSharedState()'s answer: when hosted, the server's plan
@@ -213,19 +231,17 @@ export function initSync({ server, recompute, renderSync }) {
       base = emptyShared(); rev = 0;   // first planner on this site: the local plan seeds it
     }
     saveBase({ rev, state: base });
-    setInterval(poll, POLL_MS);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); else flushNow(); });
-    pullLog();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') flushNow(); });
   }
   logged = toShared(appState);
-  if (sync.hosted && diffShared(base, logged).length) schedule();
 }
 
 /** Header badge text. */
 export function syncLabel() {
   if (!sync.hosted) return { text: 'Saved in this browser', cls: '' };
-  if (sync.status === 'saving') return { text: 'Saving…', cls: '' };
-  if (sync.status === 'offline') return { text: 'Offline: changes kept, retrying', cls: 'warn' };
-  const t = sync.at ? sync.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-  return { text: `Shared with everyone${t ? ' · saved ' + t : ''}`, cls: 'ok' };
+  if (sync.status === 'saving') return { text: 'Syncing…', cls: '' };
+  if (sync.status === 'offline') return { text: 'Sync failed: changes kept here', cls: 'warn' };
+  const n = pendingCount(), t = sync.at ? sync.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  if (n) return { text: `${n} change${n === 1 ? '' : 's'} not synced`, cls: 'warn' };
+  return { text: `Shared with everyone${t ? ' · synced ' + t : ''}`, cls: 'ok' };
 }

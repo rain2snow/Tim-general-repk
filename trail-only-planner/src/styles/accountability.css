@@ -4,6 +4,7 @@
 .sync-badge { font-family: var(--font-mono); font-size: 11px; color: #C4C7CC; padding: 2px 6px; border: 1px solid #45484E; border-radius: var(--radius-sm); white-space: nowrap; }
 .sync-badge.ok { color: #BBF7D0; border-color: #2F6B45; }
 .sync-badge.warn { color: #FDE68A; border-color: #8A6A1F; }
+.sync-btn.sync-pending { background: #8A6A1F; border-color: #B8892A; color: #FFF; }
 .identity-card { width: min(460px, 100%); }
 .identity-input { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); font-family: var(--font-sans); font-size: 13px; color: var(--ink); width: 100%; }
 .identity-input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
