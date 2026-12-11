@@ -18,8 +18,8 @@ for (const s of snap.stations) {
   out[norm(s.station.padEnd(9) + st)] = [s.lat, s.lng];
 }
 const shops = Object.fromEntries(snap.shops.map((s) => [s.code, [s.lat, s.lng]]));
-shops.WAT = shops.BYT;   // the dispatch console calls the Waterloo shop "Bryant (Waterloo IA)"
-const keep = ['SYM', 'MAC', 'EDM', 'THO', 'TAS', 'WCT', 'PRO', 'MEM', 'KIR', 'PRG', 'WAT'];
+shops.WRL = shops.BYT;   // the dispatch console calls the Waterloo shop "Bryant (Waterloo IA)"
+const keep = ['SYM', 'MAC', 'EDM', 'THO', 'TAS', 'WCT', 'PRO', 'MEM', 'KIR', 'PRG', 'WRL'];
 const shopGeo = Object.fromEntries(keep.map((c) => [c, shops[c]]));
 const sorted = Object.fromEntries(Object.keys(out).sort().map((k) => [k, out[k]]));
 writeFileSync(path.join(root, 'src/core/stationGeo.js'),

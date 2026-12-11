@@ -83,7 +83,7 @@ locomotive committed on the outgoing report is scored against the new one (`src/
 
 ## What the rebuild adds: shop network
 
-* **Waterloo (WAT, Bryant shop, Waterloo IA)** is an 11th target shop: in the capacity table, shop filter,
+* **Waterloo (WRL, Bryant shop, Waterloo IA)** is an 11th target shop: in the capacity table, shop filter,
   Inspector override and LRC tabs, and `WATERLOO IA` counts as at the shop. Its mailbox (`WATERLOO-LRC`),
   50/50 caps, no LVVR and no metro transfer are **placeholders**: edit them under Adjust Pit Capacity.
 * **Nearest repair location**: a unit the rules leave with no shop (line point units, untagged trains to

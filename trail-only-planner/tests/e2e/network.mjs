@@ -1,5 +1,5 @@
 /**
- * Network additions, opened from disk: Waterloo (WAT) as a target shop, units with no shop mapped to
+ * Network additions, opened from disk: Waterloo (WRL) as a target shop, units with no shop mapped to
  * the closest repair location ("≈ nearest"), and WCT + KIR sharing one LRC email tab.
  *
  *   node tests/e2e/network.mjs [screenshot-dir]
@@ -29,9 +29,9 @@ await page.waitForFunction(() => document.getElementById('kpiTotalUnits').textCo
 await page.click('#toggleCapacityBtn');
 check(/Waterloo/.test(await page.textContent('#capacityTableBody')), 'Waterloo is in the shop capacity table');
 await page.click('#toggleCapacityBtn');
-check(await page.$('#ovManualShop option[value="WAT"]') !== null, 'Waterloo is a manual shop override option');
+check(await page.$('#ovManualShop option[value="WRL"]') !== null, 'Waterloo is a manual shop override option');
 const wat = await page.textContent('#triageTableBody tr[data-unit-id="CN3258"]');
-check(/WAT/.test(wat) && /Auto-Tagged/.test(wat), 'CN3258 inbound to Waterloo is auto-tagged WAT');
+check(/WRL/.test(wat) && /Auto-Tagged/.test(wat), 'CN3258 inbound to Waterloo is auto-tagged WRL');
 
 // nearest repair location
 const nearest = await page.$$eval('#triageTableBody tr', (rows) => rows.filter((r) => r.textContent.includes('≈ nearest')).length);
@@ -39,7 +39,7 @@ check(nearest === 37, `37 units with no shop mapped to the nearest repair locati
 const unassigned = await page.$$eval('#triageTableBody tr', (rows) => rows.filter((r) => r.children[3] && r.children[3].textContent.trim() === '—').length);
 check(unassigned === 0, 'no unit is left without a shop');
 const yetter = await page.textContent('#triageTableBody tr[data-unit-id="CN8852"]');
-check(/WAT/.test(yetter) && /≈ nearest/.test(yetter), 'CN8852 sitting at Yetter IA maps to Waterloo');
+check(/WRL/.test(yetter) && /≈ nearest/.test(yetter), 'CN8852 sitting at Yetter IA maps to Waterloo');
 await page.click('#triageTableBody tr[data-unit-id="CN4956"]');
 await page.waitForSelector('#inspectorDrawer.open');
 const insp = await page.textContent('#inspectorDrawer');
@@ -53,7 +53,7 @@ await shot('network-triage.png');
 // WCT + KIR in one LRC email
 await page.click('button[data-view="lrc"]');
 const tabs = await page.$$eval('#lrcShopTabs button', (b) => b.map((x) => x.getAttribute('data-lrc-shop')));
-check(tabs.includes('CHI') && !tabs.includes('WCT') && !tabs.includes('KIR') && tabs.includes('WAT'), `one WCT + KIR tab and a Waterloo tab (${tabs.join(',')})`);
+check(tabs.includes('CHI') && !tabs.includes('WCT') && !tabs.includes('KIR') && tabs.includes('WRL'), `one WCT + KIR tab and a Waterloo tab (${tabs.join(',')})`);
 check(tabs.indexOf('CHI') === 5, 'the WCT + KIR tab sits where Woodcrest was');
 await page.click('#lrcShopTabs button[data-lrc-shop="CHI"]');
 const head = await page.textContent('#lrcHeaderTitle');

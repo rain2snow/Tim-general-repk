@@ -11,22 +11,22 @@ describe('Dec 02 sample plan', () => {
     const tomorrow = p.units.filter((u) => u.slotAllocated && u.dayBucket === 'DAY_1').length;
     expect([today, tomorrow]).toEqual([25, 15]);
   });
-  it('has the default config hash', () => expect(StateVault.computeConfigHash(baseState())).toBe('#8AC8E13A'));
+  it('has the default config hash', () => expect(StateVault.computeConfigHash(baseState())).toBe('#34CDBB26'));
   it('the hash ignores view-only state and empty overrides', () => {
-    expect(StateVault.computeConfigHash({ ...baseState(), etaFilter: new Set(['DAY_0']), unitOverrides: { CN1: {} } })).toBe('#8AC8E13A');
+    expect(StateVault.computeConfigHash({ ...baseState(), etaFilter: new Set(['DAY_0']), unitOverrides: { CN1: {} } })).toBe('#34CDBB26');
   });
   it('a commitment changes the hash and survives the bundle round trip', () => {
     const st = baseState({ unitOverrides: { CN2323: { confirmedAddressed: true, plannerNote: ' call MAC ' } } });
     const back = StateVault.validateAndParseBundle(JSON.stringify(StateVault.exportBundle(st)));
     expect(back.unitOverrides).toEqual({ CN2323: { confirmedAddressed: true, plannerNote: 'call MAC' } });
     expect(StateVault.computeConfigHash(back)).toBe(StateVault.computeConfigHash(st));
-    expect(StateVault.computeConfigHash(st)).not.toBe('#8AC8E13A');
+    expect(StateVault.computeConfigHash(st)).not.toBe('#34CDBB26');
   });
   it('the worklist CSV has a row per unit and an audit stamp', () => {
-    const st = { ...baseState(), plannedUnits: p.units, configHash: '#8AC8E13A' };
+    const st = { ...baseState(), plannedUnits: p.units, configHash: '#34CDBB26' };
     const lines = buildPlannedCsvString(st).split('\n');
     expect(lines).toHaveLength(1 + 112 + 1);
     // the stamp contains a comma, so it is quoted like any CSV field (as in the original)
-    expect(lines.at(-1)).toBe('"# Anchor: 2026-12-02 | ConfigHash: #8AC8E13A | WinterPriority: ON | Carryover Deducted: Svc=0, Bay=0"');
+    expect(lines.at(-1)).toBe('"# Anchor: 2026-12-02 | ConfigHash: #34CDBB26 | WinterPriority: ON | Carryover Deducted: Svc=0, Bay=0"');
   });
 });

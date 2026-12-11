@@ -5,14 +5,14 @@ import { lrcTabKeys, lrcTabKeyFor, lrcScopeShops } from '../../src/core/lrcHtml.
 import { plan, baseState } from './helpers.js';
 
 describe('network additions', () => {
-  it('Waterloo is the 11th shop', () => expect(SHOP_CODES).toEqual(['SYM', 'MAC', 'EDM', 'THO', 'TAS', 'WCT', 'PRO', 'MEM', 'KIR', 'PRG', 'WAT']));
+  it('Waterloo is the 11th shop', () => expect(SHOP_CODES).toEqual(['SYM', 'MAC', 'EDM', 'THO', 'TAS', 'WCT', 'PRO', 'MEM', 'KIR', 'PRG', 'WRL']));
   it('haversine is roughly right', () => expect(Math.round(haversineKm([43.8, -79.53], [45.49, -73.66]))).toBe(501));
   it('a train unit is mapped from its destination, a yard unit from where it sits', () => {
     expect(nearestShopFor({ train: 'X', canonDest: 'GILMAN IL', canonPresent: 'OTTO IL' })).toMatchObject({ shop: 'WCT', method: 'DEST', from: 'GILMAN IL' });
     expect(nearestShopFor({ train: null, canonPresent: 'OSHAWA ON' })).toEqual({ shop: 'MAC', method: 'PRESENT', from: 'OSHAWA ON', km: 56 });
   });
   it('an unknown station falls back to its state, then the subregion', () => {
-    expect(nearestShopFor({ train: null, canonPresent: 'YETTER IA' })).toMatchObject({ shop: 'WAT', method: 'STATE', km: null });
+    expect(nearestShopFor({ train: null, canonPresent: 'YETTER IA' })).toMatchObject({ shop: 'WRL', method: 'STATE', km: null });
     expect(nearestShopFor({ train: null, canonPresent: 'NOWHERE XX', subregion: 'Champlain' })).toMatchObject({ shop: 'TAS', method: 'SUBREGION' });
     expect(nearestShopFor({ train: null, canonPresent: null, subregion: '' })).toBeNull();
     expect(describeShopBasis({ method: 'STATE', from: 'YETTER IA' })).toBe('Nearest repair location by state / province (IA)');
@@ -22,7 +22,7 @@ describe('network additions', () => {
     expect(n.length).toBe(37);
     expect(p.units.filter((u) => !u.targetShop).length).toBe(0);
     expect(n.some((u) => u.slotAllocated)).toBe(false);
-    expect(p.byId.get('CN3258')).toMatchObject({ targetShop: 'WAT', action: 'AUTO_TAG_AND_STAGE' });
+    expect(p.byId.get('CN3258')).toMatchObject({ targetShop: 'WRL', action: 'AUTO_TAG_AND_STAGE' });
   });
   it('the fallback can be switched off', () => {
     const p = plan(baseState({ nearestShopFallback: false }));
@@ -31,7 +31,7 @@ describe('network additions', () => {
   });
   it('WCT + KIR share one LRC tab where Woodcrest was', () => {
     expect(LRC_GROUPS.CHI.shops).toEqual(['WCT', 'KIR']);
-    expect(lrcTabKeys()).toEqual(['SYM', 'MAC', 'EDM', 'THO', 'TAS', 'CHI', 'PRO', 'MEM', 'PRG', 'WAT']);
+    expect(lrcTabKeys()).toEqual(['SYM', 'MAC', 'EDM', 'THO', 'TAS', 'CHI', 'PRO', 'MEM', 'PRG', 'WRL']);
     expect(lrcTabKeyFor('KIR')).toBe('CHI');
     expect(lrcScopeShops('CHI')).toEqual(['WCT', 'KIR']);
     expect(lrcScopeShops('SYM')).toEqual(['SYM']);

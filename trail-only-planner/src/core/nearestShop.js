@@ -16,7 +16,7 @@ export const STATE_POINT = {
 /** Last fallback: LMS subregion has no coordinates: LMS subregion -> serving shop. */
 export const SUBREGION_SHOP = {
   'MOUNTAIN SOUTH': 'THO', 'MOUNTAIN NORTH': 'PRG', 'YELLOWHEAD': 'EDM', 'PRAIRIE NORTH': 'SYM', 'PRAIRIE SOUTH': 'SYM',
-  'GREAT LAKES': 'MAC', 'CHAMPLAIN': 'TAS', 'CENTRAL': 'WCT', 'MIDWEST': 'PRO', 'GULF': 'MEM', 'IOWA': 'WAT'
+  'GREAT LAKES': 'MAC', 'CHAMPLAIN': 'TAS', 'CENTRAL': 'WCT', 'MIDWEST': 'PRO', 'GULF': 'MEM', 'IOWA': 'WRL'
 };
 
 export function haversineKm([la1, lo1], [la2, lo2]) {

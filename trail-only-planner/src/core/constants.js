@@ -5,12 +5,12 @@
 
 export const CANONICAL_HEADERS = ['LOCOMOTIVE', 'LOCO TYPE', 'TAG', 'NOTIFICATION', 'NOTIF DATE', 'TRAIL ONLY HOURS', 'STATUS', 'REGION', 'SUBREGION', 'DATE AT PRESENT LOCATION', 'HOURS AT PRESENT LOCATION', 'PRESENT LOCATION', 'TRAIN', 'TRAIN DESTINATION', 'SHOP', 'TRAIN ETA', 'COMMENTS'];
 /**
- * Rebuild additions to the network: the Waterloo shop (WAT), units with no shop mapped to the nearest
+ * Rebuild additions to the network: the Waterloo shop (WRL), units with no shop mapped to the nearest
  * repair location, and WCT + KIR grouped as one Chicago LRC email. The e2e parity script sets
  * globalThis.__TRAIL_LEGACY_NETWORK__ to compare against the original 10-shop planner.
  */
 export const LEGACY_NETWORK = typeof globalThis !== 'undefined' && globalThis.__TRAIL_LEGACY_NETWORK__ === true;
-export const SHOP_CODES = ['SYM', 'MAC', 'EDM', 'THO', 'TAS', 'WCT', 'PRO', 'MEM', 'KIR', 'PRG', ...(LEGACY_NETWORK ? [] : ['WAT'])];
+export const SHOP_CODES = ['SYM', 'MAC', 'EDM', 'THO', 'TAS', 'WCT', 'PRO', 'MEM', 'KIR', 'PRG', ...(LEGACY_NETWORK ? [] : ['WRL'])];
 /** LRC email groups: shops that get one combined email (tab key -> member shops). */
 export const LRC_GROUPS = LEGACY_NETWORK ? {} : { CHI: { label: 'WCT + KIR', name: 'Chicago (Woodcrest + Kirk Yard)', shops: ['WCT', 'KIR'] } };
 export const SHOP_SET = new Set(SHOP_CODES);
@@ -33,10 +33,10 @@ export const FACTORY_SHOPS = {
   PRG: { code: 'PRG', name: 'Prince George', lrcMailbox: 'PRG-LRC', dailyServiceCap: 50, carryoverOccupied: 0, dailyHeavyBayCap: 50, heavyCarryoverOccupied: 0, lvvrCertified: true, metroTransferEnabled: false }
 };
 // rebuild: Waterloo IA (Bryant shop). Mailbox, caps and capabilities are placeholders until confirmed.
-if (!LEGACY_NETWORK) FACTORY_SHOPS.WAT = { code: 'WAT', name: 'Waterloo (Bryant)', lrcMailbox: 'WATERLOO-LRC', dailyServiceCap: 50, carryoverOccupied: 0, dailyHeavyBayCap: 50, heavyCarryoverOccupied: 0, lvvrCertified: false, metroTransferEnabled: false };
+if (!LEGACY_NETWORK) FACTORY_SHOPS.WRL = { code: 'WRL', name: 'Waterloo (Bryant)', lrcMailbox: 'WATERLOO-LRC', dailyServiceCap: 50, carryoverOccupied: 0, dailyHeavyBayCap: 50, heavyCarryoverOccupied: 0, lvvrCertified: false, metroTransferEnabled: false };
 export const ALIAS_MAP = { 'PRIRUPTERBC': 'PRIRUPERTBC' };
 export const DIRECT_SHOP_MAP = { 'WINSYMYARMB': 'SYM', 'TORMACYARON': 'MAC', 'EDMONTON AB': 'EDM', 'VANTHOYARBC': 'THO', 'MONTASYARQC': 'TAS', 'MARKHAM IL': 'WCT', 'PROCTOR MN': 'PRO', 'MEMPHIS TN': 'MEM', 'KIRYARD IN': 'KIR', 'PRIGEORGEBC': 'PRG' };
-if (!LEGACY_NETWORK) DIRECT_SHOP_MAP['WATERLOO IA'] = 'WAT';
+if (!LEGACY_NETWORK) DIRECT_SHOP_MAP['WATERLOO IA'] = 'WRL';
 export const METRO_HUB_MAP = {
   'BRAINTTERON': { baseShop: 'MAC', hubLabel: 'Brampton Intermodal (BIT)', hasHeavyPit: false },
   'MALPORT ON':  { baseShop: 'MAC', hubLabel: 'Malport Yard', hasHeavyPit: false },
@@ -87,7 +87,7 @@ export const MULTI_FILTER_DEFS = {
     { value: 'SYM', label: 'SYM — Winnipeg Symington' }, { value: 'MAC', label: 'MAC — Toronto MacMillan' }, { value: 'EDM', label: 'EDM — Edmonton Walker' },
     { value: 'THO', label: 'THO — Vancouver Thornton' }, { value: 'TAS', label: 'TAS — Montreal Taschereau' }, { value: 'WCT', label: 'WCT — Woodcrest (Markham)' },
     { value: 'PRO', label: 'PRO — Proctor' }, { value: 'MEM', label: 'MEM — Memphis Johnston' }, { value: 'KIR', label: 'KIR — Gary Kirk Yard' },
-    { value: 'PRG', label: 'PRG — Prince George' }, ...(LEGACY_NETWORK ? [] : [{ value: 'WAT', label: 'WAT — Waterloo (Bryant)' }]), { value: 'NONE', label: 'No Shop Assigned (Road / Local)' }
+    { value: 'PRG', label: 'PRG — Prince George' }, ...(LEGACY_NETWORK ? [] : [{ value: 'WRL', label: 'WRL — Waterloo (Bryant)' }]), { value: 'NONE', label: 'No Shop Assigned (Road / Local)' }
   ]},
   locoTypeFilter: { label: 'Fleet Type', allLabel: 'All Fleet Types', options: [{ value: 'HHP', label: 'HHP — High HP Road' }, { value: 'MHP', label: 'MHP — Medium HP Local' }, { value: 'LHP', label: 'LHP — Low HP Switcher' }] },
   categoryFilter: { label: 'Work Type', allLabel: 'All Work Types', options: [
