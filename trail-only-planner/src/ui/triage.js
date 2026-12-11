@@ -4,6 +4,7 @@ import { MULTI_FILTER_KEYS, MULTI_FILTER_DEFS } from '../core/constants.js';
 import { escapeHtml, shortTierLabel, actionBadgeClass, humanActionLabel, humanCategoryLabel, formatStationDisplay, formatArrivalBadge } from '../core/format.js';
 import { matchesSingleOption, hasAnyMultiFilterActive, getEscapedUnitIdSet, filterUnitsWithState } from '../core/filters.js';
 import { renderKpis, renderShopOverviewStrip } from './dashboard.js';
+import { describeShopBasis } from '../core/nearestShop.js';
 import { committedBadge } from './accountabilityView.js';
 
 export function getFilteredUnits() { return filterUnitsWithState(appState.plannedUnits, appState); }
@@ -70,6 +71,7 @@ export function renderTriageExplorer() {
     let sc = u.targetShop ? `<span class="badge badge-dark">${u.targetShop}</span>` : `<span class="muted">—</span>`;
     if (u.rawShop && u.targetShop && u.rawShop !== u.targetShop) sc += ` <span class="muted" style="font-size:11px;">← was ${escapeHtml(u.rawShop)}</span>`;
     else if (!u.rawShop && u.targetShop && u.tier.startsWith('T3C')) sc += ` <span class="badge badge-blue">Auto-Tagged</span>`;
+    if (u.shopBasis) sc += ` <span class="badge" title="${escapeHtml(describeShopBasis(u.shopBasis))}">≈ nearest</span>`;
     if (u.unmappedShopWarning) sc += ` <span class="badge badge-amber">Unknown:${escapeHtml(u.rawShop)}</span>`;
     if (u.override && (u.override.manualShopOverride || u.override.holdInYardIntercept || u.override.verifiedQuickFix || u.override.plannerNote)) sc += ` <span class="badge badge-blue">Edited</span>`;
     const isConf = Boolean(u.override?.confirmedAddressed), flags = [];

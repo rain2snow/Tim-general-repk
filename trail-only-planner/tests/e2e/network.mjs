@@ -1,0 +1,74 @@
+/**
+ * Network additions, opened from disk: Waterloo (WAT) as a target shop, units with no shop mapped to
+ * the closest repair location ("≈ nearest"), and WCT + KIR sharing one LRC email tab.
+ *
+ *   node tests/e2e/network.mjs [screenshot-dir]
+ */
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch, asPlanner } from './launch.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+let failures = 0;
+const check = (ok, msg) => { if (!ok) { failures++; console.error('  ✗ ' + msg); } else console.log('  ✓ ' + msg); };
+
+const browser = await launch();
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: shots ? 2 : 1, acceptDownloads: true });
+await asPlanner(ctx, 'Net Planner');
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+const shot = (name) => shots && page.screenshot({ path: path.join(shots, name) });
+await page.goto('file://' + path.join(root, 'dist/index.html'));
+await page.waitForFunction(() => document.getElementById('kpiTotalUnits').textContent === '112');
+
+// Waterloo
+await page.click('#toggleCapacityBtn');
+check(/Waterloo/.test(await page.textContent('#capacityTableBody')), 'Waterloo is in the shop capacity table');
+await page.click('#toggleCapacityBtn');
+check(await page.$('#ovManualShop option[value="WAT"]') !== null, 'Waterloo is a manual shop override option');
+const wat = await page.textContent('#triageTableBody tr[data-unit-id="CN3258"]');
+check(/WAT/.test(wat) && /Auto-Tagged/.test(wat), 'CN3258 inbound to Waterloo is auto-tagged WAT');
+
+// nearest repair location
+const nearest = await page.$$eval('#triageTableBody tr', (rows) => rows.filter((r) => r.textContent.includes('≈ nearest')).length);
+check(nearest === 37, `37 units with no shop mapped to the nearest repair location (got ${nearest})`);
+const unassigned = await page.$$eval('#triageTableBody tr', (rows) => rows.filter((r) => r.children[3] && r.children[3].textContent.trim() === '—').length);
+check(unassigned === 0, 'no unit is left without a shop');
+const yetter = await page.textContent('#triageTableBody tr[data-unit-id="CN8852"]');
+check(/WAT/.test(yetter) && /≈ nearest/.test(yetter), 'CN8852 sitting at Yetter IA maps to Waterloo');
+await page.click('#triageTableBody tr[data-unit-id="CN4956"]');
+await page.waitForSelector('#inspectorDrawer.open');
+const insp = await page.textContent('#inspectorDrawer');
+check(/MAC \(Toronto MacMillan\) · Nearest repair location to present location \(~56 km straight line\)/.test(insp), 'the Inspector explains the nearest-shop mapping');
+await shot('network-inspector.png');
+await page.click('#closeInspectorBtn');
+await page.waitForTimeout(200);
+await page.evaluate(() => { const r = document.querySelector('#triageTableBody tr[data-unit-id="CN8852"]'); window.scrollTo(0, r.getBoundingClientRect().top + window.scrollY - 300); });
+await shot('network-triage.png');
+
+// WCT + KIR in one LRC email
+await page.click('button[data-view="lrc"]');
+const tabs = await page.$$eval('#lrcShopTabs button', (b) => b.map((x) => x.getAttribute('data-lrc-shop')));
+check(tabs.includes('CHI') && !tabs.includes('WCT') && !tabs.includes('KIR') && tabs.includes('WAT'), `one WCT + KIR tab and a Waterloo tab (${tabs.join(',')})`);
+check(tabs.indexOf('CHI') === 5, 'the WCT + KIR tab sits where Woodcrest was');
+await page.click('#lrcShopTabs button[data-lrc-shop="CHI"]');
+const head = await page.textContent('#lrcHeaderTitle');
+check(head === 'To: WoodcrestLRC; Kirk_Yard_Service_pit — Chicago (Woodcrest + Kirk Yard) (WCT + KIR)', 'the header addresses both mailboxes');
+const html = await page.innerHTML('#lrcHtmlContainer');
+check(html.includes('(WCT) |') && html.includes('(KIR) |'), 'the email has the Woodcrest and Kirk Yard blocks');
+check((await page.textContent('#copyMailboxBtn')).includes('WoodcrestLRC; Kirk_Yard_Service_pit'), 'copy "To:" copies both mailboxes');
+await shot('network-lrc-chi.png');
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exportShopInstrCsvBtn')]);
+check(/^shop-instructions-chi-/.test(dl.suggestedFilename()), 'the CSV export is scoped to WCT + KIR');
+await page.keyboard.press('Escape');
+await page.click('#lrcShopTabs button[data-lrc-shop="ALL"]');
+check((await page.textContent('#lrcHeaderTitle')) === 'All 11 Regional LRC Mailboxes Combined', 'the combined view counts 11 shops');
+
+check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+await browser.close();
+if (failures) { console.error(`network: ${failures} check(s) failed`); process.exit(1); }
+console.log('network: all checks pass');

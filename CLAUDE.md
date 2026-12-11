@@ -246,5 +246,7 @@ Cloudflare Pages setup as above (Basic Auth middleware, KV binding **`TRAIL_KV`*
 accountability, shared). Its accountability log, "committed by" and the Accountability tab are the rebuild's
 additions; `tests/e2e/parity.mjs` normalises only those. The **next-day commitment check** (`core/commitCheck.js`,
 shared collection `checks` keyed by report date) scores yesterday's commitments closed / at shop / missed when a
-later day's report loads (`loadFromBuffer` snapshots, `recomputeAll` scores). The repository is public: do not commit real LMS
+later day's report loads (`loadFromBuffer` snapshots, `recomputeAll` scores). Shop network additions (`LEGACY_NETWORK` off): Waterloo `WAT` as an 11th shop, units with no shop mapped to the
+nearest repair location (`core/nearestShop.js`, `shopBasis` on the unit, no slot), and WCT + KIR as one LRC tab `CHI`
+(`LRC_GROUPS`); parity runs with `__TRAIL_LEGACY_NETWORK__` set. The repository is public: do not commit real LMS
 reports beyond the built-in Dec 02 sample.

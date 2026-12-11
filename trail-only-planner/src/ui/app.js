@@ -4,7 +4,7 @@
  * accountability log (sharedState.js, identity.js, accountabilityView.js).
  */
 import { appState } from './state.js';
-import { MULTI_FILTER_DEFS, MULTI_FILTER_KEYS } from '../core/constants.js';
+import { MULTI_FILTER_DEFS, MULTI_FILTER_KEYS, LEGACY_NETWORK } from '../core/constants.js';
 import { IngestEngine } from '../core/ingest.js';
 import { Canonicalizer } from '../core/canonicalize.js';
 import { TriageAllocator, isLrcShopEligible } from '../core/allocate.js';
@@ -257,6 +257,7 @@ function wireEvents() {
  * `server` is the hosted site's shared plan (fetchSharedState), or null when opened from disk.
  */
 export async function startApp({ sample, server }) {
+  if (LEGACY_NETWORK) document.querySelectorAll('[data-rebuild-network]').forEach(el => el.parentNode.removeChild(el));
   appState.sample = sample;
   const saved = loadPlan();
   if (saved) {

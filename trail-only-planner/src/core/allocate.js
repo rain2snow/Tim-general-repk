@@ -2,7 +2,8 @@
  * M4 TriageAllocator: situation tiers T1..T6, planner action, pit-slot allocation per shop, day bucket,
  * 9-bucket ETA window, outbound miss-fallback and linepoint shop-truck eligibility.
  */
-import { SHOP_CODES, SHOP_SET, EXCEPTION_ACTIONS, WINTER_RANK, STANDARD_RANK } from './constants.js';
+import { SHOP_CODES, SHOP_SET, EXCEPTION_ACTIONS, WINTER_RANK, STANDARD_RANK, LEGACY_NETWORK } from './constants.js';
+import { nearestShopFor } from './nearestShop.js';
 import { DefectClassifier } from './classify.js';
 
 export function resolveLrcPoolKey(u) { return EXCEPTION_ACTIONS.has(u.action) ? 'SEC_C' : (u.isHeavyPool ? 'SEC_B' : 'SEC_A'); }
@@ -139,6 +140,9 @@ export const TriageAllocator = {
           default: targetShop = base.validRawShop; finalAction = cls.isFraOverdue ? 'FLAG_FRA_COMPLIANCE_INTERCEPT' : ((isProtectedRoute && base.validRawShop) ? 'PROTECTED_ROUTE_HOLD' : 'HOLD_FOR_CONSIST_OR_MOBILE'); break;
         }
       }
+      // rebuild: a unit left with no shop is mapped to the closest repair location (no slot is taken)
+      let shopBasis = null;
+      if (!targetShop && !LEGACY_NETWORK && state.nearestShopFallback !== false) { const n = nearestShopFor(base); if (n) { targetShop = n.shop; shopBasis = n; } }
       const resolvedAction = finalAction || candidateAction;
       const activeMetroHub = (tier === 'T4A_INBOUND_METRO_TAGGED' || tier === 'T4B_INBOUND_METRO_UNTAGGED') ? base.destMetroHub : (tier === 'T4C_AT_METRO_STATIONARY' ? base.presMetroHub : null);
       const transferNote = (activeMetroHub && targetShop === activeMetroHub.baseShop && resolvedAction !== 'PROTECTED_ROUTE_HOLD' && isHeavyPool && activeMetroHub.hasHeavyPit === false)
@@ -148,6 +152,7 @@ export const TriageAllocator = {
         slotPool: isHeavyPool ? 'HEAVY_BAY' : 'SERVICE_TRACK', slotRank: null, slotAllocated: false, transferNote, override: ov,
         isPresentYardCapture: false, outboundMissFallback: null, dayBucket: 'DAY_0', etaWindowKey: 'DAY_0', lrcPool: 'SEC_A', poolKey: 'SEC_A'
       });
+      if (shopBasis) record.shopBasis = shopBasis;
       if (competesForSlot && targetShop && SHOP_SET.has(targetShop)) {
         const sc = shopConfigs[targetShop];
         if (record.needsSapLongText) record.action = 'VERIFY_SAP_LONG_TEXT_HOLD';

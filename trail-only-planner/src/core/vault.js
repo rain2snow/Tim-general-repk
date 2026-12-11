@@ -71,7 +71,7 @@ export const StateVault = {
     for (const k of Object.keys(parsed.shopConfigs)) if (!SHOP_SET.has(k)) throw new Error('Unknown ShopCode "' + k + '".');
     for (const code of SHOP_CODES) {
       const sc = parsed.shopConfigs[code];
-      if (!sc || typeof sc !== 'object') { if (code === 'PRG') { validatedShops[code] = Object.assign({}, FACTORY_SHOPS.PRG); continue; } throw new Error('Missing ShopConfig "' + code + '".'); }
+      if (!sc || typeof sc !== 'object') { if (code === 'PRG' || code === 'WAT') { validatedShops[code] = Object.assign({}, FACTORY_SHOPS[code]); continue; } throw new Error('Missing ShopConfig "' + code + '".'); }
       for (const f of ['dailyServiceCap', 'carryoverOccupied', 'dailyHeavyBayCap', 'heavyCarryoverOccupied']) if (!Number.isInteger(sc[f]) || sc[f] < 0 || sc[f] > 999) throw new Error(`Invalid ${code}.${f}.`);
       if (typeof sc.lvvrCertified !== 'boolean' || typeof sc.metroTransferEnabled !== 'boolean') throw new Error(`Invalid boolean flags on "${code}".`);
       validatedShops[code] = { code, name: typeof sc.name === 'string' && sc.name.trim() ? sc.name.trim() : FACTORY_SHOPS[code].name, lrcMailbox: typeof sc.lrcMailbox === 'string' && sc.lrcMailbox.trim() ? sc.lrcMailbox.trim() : FACTORY_SHOPS[code].lrcMailbox, dailyServiceCap: sc.dailyServiceCap, carryoverOccupied: sc.carryoverOccupied, dailyHeavyBayCap: sc.dailyHeavyBayCap, heavyCarryoverOccupied: sc.heavyCarryoverOccupied, lvvrCertified: sc.lvvrCertified, metroTransferEnabled: sc.metroTransferEnabled };

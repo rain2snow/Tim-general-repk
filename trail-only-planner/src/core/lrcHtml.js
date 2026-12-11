@@ -2,7 +2,7 @@
  * Outlook-safe HTML for the regional LRC emails (View 2) and the compliance audit table (View 3).
  * Tables and inline styles only: no flex or grid, so the copy pastes cleanly into Outlook.
  */
-import { SHOP_CODES, SHOP_SET, EXCEPTION_ACTIONS, DAY_BUCKET_KEYS, LRC_POOL_KEYS, DAY_SHORT_LABELS, SECTION_SHORT_NAMES, WEEKDAYS_UTC, MONTHS_UTC, POOL_BADGE_LABELS } from './constants.js';
+import { SHOP_CODES, SHOP_SET, EXCEPTION_ACTIONS, DAY_BUCKET_KEYS, LRC_POOL_KEYS, DAY_SHORT_LABELS, SECTION_SHORT_NAMES, WEEKDAYS_UTC, MONTHS_UTC, POOL_BADGE_LABELS, LRC_GROUPS } from './constants.js';
 import { Canonicalizer } from './canonicalize.js';
 import { TriageAllocator, isLrcShopEligible, isSeparatedDay0MissBackup } from './allocate.js';
 import { StateVault } from './vault.js';
@@ -117,4 +117,20 @@ export function buildComplianceAuditorTableHtml(ar, sf) {
     html += `<tr class="${r.status === 'ESCAPED' ? 'row-fra' : ''}" data-audit-unit="${escapeHtml(r.id)}"><td class="mono"><strong>${escapeHtml(r.id)}</strong></td><td class="mono">${escapeHtml(r.locoType)}</td><td>${r.plannedShop ? `<span class="badge badge-dark">${escapeHtml(r.plannedShop)}</span>` : '<span class="muted">—</span>'}</td><td><span class="badge">${escapeHtml(humanActionLabel(r.plannedAction))}</span></td><td>${escapeHtml(humanCategoryLabel(r.repairCategory))}</td><td>${locHtml}</td><td><span class="badge ${bc}">${escapeHtml(r.status)}</span></td><td>${r.prevNote ? escapeHtml(r.prevNote) : '<span class="muted">—</span>'}</td></tr>`;
   }
   return html;
+}
+
+/** rebuild: LRC email tabs. Shops in an LRC_GROUPS entry (WCT + KIR) share one tab and one email. */
+export function lrcTabKeys() {
+  const out = [];
+  for (const c of SHOP_CODES) { const k = lrcTabKeyFor(c); if (!out.includes(k)) out.push(k); }
+  return out;
+}
+export function lrcTabKeyFor(code) {
+  const g = Object.keys(LRC_GROUPS).find(k => LRC_GROUPS[k].shops.includes(code));
+  return g || code;
+}
+export function lrcScopeShops(key) { return LRC_GROUPS[key] ? LRC_GROUPS[key].shops.slice() : [key]; }
+export function lrcGroupMailboxes(key, st) { return lrcScopeShops(key).map(c => st.shopConfigs[c].lrcMailbox).join('; '); }
+export function buildLrcGroupHtml(key, st, units, sm, byShop) {
+  return lrcScopeShops(key).map(c => buildLrcShopHtml(c, st, units, sm, byShop ? byShop[c] : undefined)).join('<hr style="border:none;border-top:2px solid #DADCE0;margin:20px 0;">');
 }

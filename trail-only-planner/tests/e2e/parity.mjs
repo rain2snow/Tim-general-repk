@@ -23,6 +23,8 @@ const fail = (msg) => { failures++; console.error('  ✗ ' + msg); };
 async function open(file, rebuilt) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
   if (rebuilt) await asPlanner(ctx, 'Parity Planner');
+  // the rebuild's network additions (Waterloo, nearest repair location, WCT + KIR email) are compared in legacy mode
+  if (rebuilt) await ctx.addInitScript(() => { globalThis.__TRAIL_LEGACY_NETWORK__ = true; });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

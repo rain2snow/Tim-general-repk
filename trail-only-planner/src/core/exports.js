@@ -6,7 +6,7 @@ import { SHOP_CODES, DAY_SHORT_LABELS, SECTION_SHORT_NAMES } from './constants.j
 import { StateVault } from './vault.js';
 import { csvEscape, shortTierLabel, humanActionLabel, humanCategoryLabel, formatStationDisplay, formatEmailEtaText } from './format.js';
 import { getFilteredShopTruckUnits, getFilteredCompareRecords } from './filters.js';
-import { buildLrcEligibleIndex } from './lrcHtml.js';
+import { buildLrcEligibleIndex, lrcScopeShops } from './lrcHtml.js';
 
 export function buildShopTruckCsvString(st) {
   const list = getFilteredShopTruckUnits(st), lines = ['LINEPOINT_STATION,READINESS,REGION,SUBREGION,UNIT_ID,LOCO_TYPE,COMMITTED_TO_ADDRESS,WORK_TYPE,LVVR_REQUIRED,TRAIL_ONLY_HOURS,CURRENT_LOCATION,TRAIN,ETA_WINDOW,DEFECT_NOTIFICATION,COMMENTS,PLANNER_NOTE'];
@@ -42,7 +42,7 @@ export function buildComplianceAuditCsvString(st) {
 }
 export function buildShopInstructionsCsvString(st, scope) {
   const s = scope || st.selectedLrcShop || 'SYM', cfg = st.lrcEmailConfig || StateVault.cloneDefaultLrcEmailConfig(), idx = buildLrcEligibleIndex(st.plannedUnits, st.winterPriorityActive);
-  let target = s === 'ALL' ? (cfg.sections.SEC_C ? idx.unassigned : []).concat(...SHOP_CODES.map(c => idx.byShop[c])) : (s === 'UNASSIGNED_NOC' ? (cfg.sections.SEC_C ? idx.unassigned : []) : (idx.byShop[s] || []));
+  let target = s === 'ALL' ? (cfg.sections.SEC_C ? idx.unassigned : []).concat(...SHOP_CODES.map(c => idx.byShop[c])) : (s === 'UNASSIGNED_NOC' ? (cfg.sections.SEC_C ? idx.unassigned : []) : [].concat(...lrcScopeShops(s).map(c => idx.byShop[c] || [])));
   const scoped = target.filter(u => cfg.days[u.dayBucket] && cfg.sections[u.poolKey]);
   const lines = ['SHOP_CODE,SHOP_NAME,LRC_MAILBOX,DAY_BUCKET,WORK_POOL,SLOT_RANK,UNIT_ID,LOCO_TYPE,COMMITTED_TO_ADDRESS,SITUATION,SHOP_INSTRUCTION,WORK_TYPE,LVVR_REQUIRED,TRAIL_ONLY_HOURS,CURRENT_LOCATION,TRAIN,TRAIN_DESTINATION,ETA_WINDOW,DEFECT_NOTIFICATION,COMMENTS,PLANNER_NOTE'];
   for (const u of scoped) { const sc = u.targetShop ? st.shopConfigs[u.targetShop] : null; lines.push([u.targetShop || 'NOC_UNASSIGNED', sc ? sc.name : 'NOC', sc ? sc.lrcMailbox : 'NOC-MP-DESK', DAY_SHORT_LABELS[u.dayBucket], SECTION_SHORT_NAMES[u.poolKey], u.slotRank ?? '', u.id, u.locoType, u.override?.confirmedAddressed ? 'COMMITTED' : 'PENDING', shortTierLabel(u.tier), humanActionLabel(u.action), humanCategoryLabel(u.repairCategory), u.isLvvrDefect ? 'YES' : 'NO', u.trailOnlyHours, formatStationDisplay(u.canonPresent), u.train || '', formatStationDisplay(u.canonDest), formatEmailEtaText(u), u.notification, u.comments, u.override?.plannerNote || ''].map(csvEscape).join(',')); }

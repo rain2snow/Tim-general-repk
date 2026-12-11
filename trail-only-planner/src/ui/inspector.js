@@ -3,6 +3,7 @@ import { appState } from './state.js';
 import { FACTORY_SHOPS, DAY_SHORT_LABELS, SECTION_SHORT_NAMES } from '../core/constants.js';
 import { StateVault } from '../core/vault.js';
 import { escapeHtml, shortTierLabel, humanActionLabel, humanCategoryLabel, formatStationDisplay, formatInspectorArrivalSummary } from '../core/format.js';
+import { describeShopBasis } from '../core/nearestShop.js';
 import { renderTriageExplorer } from './triage.js';
 import { renderUnitHistory } from './accountabilityView.js';
 import { recomputeAll } from './app.js';
@@ -25,7 +26,7 @@ export function renderInspector(id) {
     ['Arrival / Day-0 Window', formatInspectorArrivalSummary(u), Boolean(u.outboundMissFallback)],
     ['ETA Window Bucket', u.etaWindowKey],
     ['LRC Day / Pool', `${DAY_SHORT_LABELS[u.dayBucket] || u.dayBucket} · ${SECTION_SHORT_NAMES[u.poolKey] || u.poolKey}`],
-    ['LMS Tag → Planned Shop', `${u.rawShop || 'Unassigned'} → ${u.targetShop ? u.targetShop + ' (' + FACTORY_SHOPS[u.targetShop].name + ')' : 'None'}`],
+    ['LMS Tag → Planned Shop', `${u.rawShop || 'Unassigned'} → ${u.targetShop ? u.targetShop + ' (' + FACTORY_SHOPS[u.targetShop].name + ')' : 'None'}${u.shopBasis ? ' · ' + describeShopBasis(u.shopBasis) : ''}`],
     ['Restricted Duration', `${u.trailOnlyHours.toLocaleString()} hrs (since ${u.notifDate})`],
     ['Region / Territory', `${u.region} · ${u.subregion}`],
     ['Work Classification', `${humanCategoryLabel(u.repairCategory)}${u.isLvvrDefect ? ' [LVVR Required]' : ''}`],

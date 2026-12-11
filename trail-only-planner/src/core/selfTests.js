@@ -3,7 +3,7 @@
  * (`sample` = { fileName, xlsxBase64, csvText }). Non-destructive: nothing here touches the app state.
  * Ported unchanged from the original; the Vitest suite runs the same checks (tests/unit/selfTests.test.js).
  */
-import { SHOP_CODES, DIRECT_SHOP_MAP, ETA_WINDOW_KEYS } from './constants.js';
+import { SHOP_CODES, DIRECT_SHOP_MAP, ETA_WINDOW_KEYS, LEGACY_NETWORK } from './constants.js';
 import { IngestEngine } from './ingest.js';
 import { Canonicalizer } from './canonicalize.js';
 import { TriageAllocator, isSeparatedDay0MissBackup, isLrcShopEligible } from './allocate.js';
@@ -32,14 +32,14 @@ export async function runSelfTests(embeddedRaw) {
   const canonBase = Canonicalizer.canonicalizeAndDedup(csvRows, '2026-12-02'), allocBase = TriageAllocator.allocate(canonBase, baseState), unitsBase = allocBase.units, byId = new Map(unitsBase.map(u => [u.id, u]));
   const cT1 = unitsBase.filter(u => u.tier === 'T1_AT_SHOP_STATIONARY').length, cT2 = unitsBase.filter(u => u.tier === 'T2_AT_SHOP_OUTBOUND').length, cT3 = unitsBase.filter(u => u.tier.startsWith('T3')).length, cT4 = unitsBase.filter(u => u.tier.startsWith('T4')).length, cT5 = unitsBase.filter(u => u.tier === 'T5_ON_TRAIN_NON_SHOP').length, cT6 = unitsBase.filter(u => u.tier === 'T6_YARD_STATIONARY_NON_SHOP').length;
   const lrcSlotOk = SHOP_CODES.every(c => unitsBase.filter(u => u.targetShop === c && u.slotAllocated && !u.isHeavyPool).length === allocBase.shopStats[c].usedService && unitsBase.filter(u => u.targetShop === c && u.slotAllocated && u.isHeavyPool).length === allocBase.shopStats[c].usedHeavy);
-  record('AT-02', 'Row & LRC Slot Conservation', '112 rows + 10-shop Sec A/B audit', cT1 + cT2 + cT3 + cT4 + cT5 + cT6 === 112 && cT1 === 3 && cT2 === 8 && cT3 === 29 && cT4 === 20 && cT5 === 36 && cT6 === 16 && lrcSlotOk, `Tiers=${cT1}+${cT2}+${cT3}+${cT4}+${cT5}+${cT6}=112; lrcSlotOk=${lrcSlotOk}`);
+  record('AT-02', 'Row & LRC Slot Conservation', '112 rows + 10-shop Sec A/B audit', cT1 + cT2 + cT3 + cT4 + cT5 + cT6 === 112 && cT1 === 3 && cT2 === 8 && cT3 === (LEGACY_NETWORK ? 29 : 30) && cT4 === 20 && cT5 === (LEGACY_NETWORK ? 36 : 35) && cT6 === 16 && lrcSlotOk, `Tiers=${cT1}+${cT2}+${cT3}+${cT4}+${cT5}+${cT6}=112; lrcSlotOk=${lrcSlotOk}`);
   const fraIds = unitsBase.filter(u => u.isFraOverdue).map(u => u.id).sort(), nonFra = unitsBase.filter(u => u.isNonFraOverdue);
   record('AT-03', 'Compliance Precision', 'All 112 NOTIFICATION + COMMENTS', fraIds.join(',') === 'CN2323,CN2821,CN2955,CN8332' && nonFra.length === 12 && nonFra.filter(u => u.isFraOverdue).length === 0, `FRA=[${fraIds.join(',')}]; NonFRA=${nonFra.length}`);
   const protOk = ['CN2947', 'CN3942', 'CN4941'].every(id => byId.get(id)?.action === 'PROTECTED_ROUTE_HOLD' && byId.get(id).targetShop === byId.get(id).rawShop);
   const realignOk = ['CN2227', 'CN8018', 'CN8868', 'CN8964'].every(id => byId.get(id)?.action === 'REALIGN_SHOP_TAG_AND_STAGE' && byId.get(id).targetShop === byId.get(id).destDirectShop);
   const orig2947 = csvRows.find(r => r[0] === 'CN2947').slice(); orig2947[14] = 'TASH';
   const unmU = TriageAllocator.allocate(Canonicalizer.canonicalizeAndDedup([orig2947], '2026-12-02'), baseState).units[0];
-  record('AT-04', 'B2 Deadhead / RTE TO & Unmapped Guard', 'Protected DH + LN T3B + unmapped TASH', protOk && realignOk && unmU.unmappedShopWarning && unmU.targetShop === null, `prot=${protOk}; realign=${realignOk}; unm=${unmU.unmappedShopWarning}`);
+  record('AT-04', 'B2 Deadhead / RTE TO & Unmapped Guard', 'Protected DH + LN T3B + unmapped TASH', protOk && realignOk && unmU.unmappedShopWarning && (unmU.targetShop === null || Boolean(!LEGACY_NETWORK && unmU.shopBasis)), `prot=${protOk}; realign=${realignOk}; unm=${unmU.unmappedShopWarning}`);
   const hashBefore = StateVault.computeConfigHash(baseState), capState = { anchorDate: '2026-12-02', winterPriorityActive: true, shopConfigs: StateVault.cloneFactoryShops(), unitOverrides: {} };
   capState.shopConfigs.SYM.dailyServiceCap = 4; capState.shopConfigs.SYM.carryoverOccupied = 2;
   const hashAfter = StateVault.computeConfigHash(capState), allocCap = TriageAllocator.allocate(canonBase, capState);
@@ -105,7 +105,7 @@ export async function runSelfTests(embeddedRaw) {
   const audit18 = ComplianceEngine.auditCompliance({ anchorDate: '2026-12-01', plannedUnits: [{ id: 'CN2323', slotAllocated: true, targetShop: 'SYM' }, { id: 'CN3066', slotAllocated: true, targetShop: 'SYM' }] }, [{ id: 'CN3066', canonPresent: 'OTTO IL', presDirectShop: null, train: 'Q11651-02' }], baseState.shopConfigs);
   record('AT-18', 'v1.3 Outbound Escape & Section C Render', 'CN3066 escaped = 50%', audit18.compliancePct === 50 && audit18.escaped === 1 && buildComplianceAuditorTableHtml(audit18, 'ALL').includes('Section C'), `pct=50%; escaped=1`);
   const confB = StateVault.exportBundle({ anchorDate: '2026-12-02', winterPriorityActive: true, shopConfigs: StateVault.cloneFactoryShops(), unitOverrides: { CN3066: { confirmedAddressed: true } } });
-  record('AT-19', '10-Shop (PRG), 50/50 Caps, Commit & Truck', 'PRG, 50/50, confirmedAddressed, T6/T5 truck', SHOP_CODES.length === 10 && DIRECT_SHOP_MAP['PRIGEORGEBC'] === 'PRG' && StateVault.validateAndParseBundle(JSON.stringify(confB)).unitOverrides.CN3066?.confirmedAddressed && byId.get('CN3043')?.shopTruckEligible && !byId.get('CN4956')?.shopTruckEligible, `PRG+50/50+Commit+Truck=true`);
+  record('AT-19', '10-Shop (PRG), 50/50 Caps, Commit & Truck', 'PRG, 50/50, confirmedAddressed, T6/T5 truck', SHOP_CODES.length === (LEGACY_NETWORK ? 10 : 11) && DIRECT_SHOP_MAP['PRIGEORGEBC'] === 'PRG' && StateVault.validateAndParseBundle(JSON.stringify(confB)).unitOverrides.CN3066?.confirmedAddressed && byId.get('CN3043')?.shopTruckEligible && !byId.get('CN4956')?.shopTruckEligible, `PRG+50/50+Commit+Truck=true`);
   const rB20 = csvRows.filter(r => r[0] !== 'CN2227').map(r => { const c = r.slice(); if (c[0] === 'CN2237') c[3] = 'TRAIL - NEW WIPER BLADE B/O'; if (c[0] === 'CN2243') c[5] = String((parseInt(c[5], 10) || 0) + 24); return c; });
   rB20.push(['CN9901', 'HHP', 'Yard', 'TRAIL - CAB HEATER FAILED', '12/03/2026 06:15', '4', 'LN', 'West', 'YELLOWHEAD', '12/03/2026 06:00', '2', 'EDMONTON AB', '', '', 'EDM', '', '']);
   const diff20 = NoteDiffEngine.compareReports(csvRows, rB20, { fileName: 'Dec02' }, { fileName: 'Dec03' });

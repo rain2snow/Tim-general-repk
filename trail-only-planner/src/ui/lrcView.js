@@ -1,8 +1,8 @@
 /** View 2: Regional LRC Email Dispatch (day-first Outlook tables, presets, horizon / work-pool toggles, copy). */
 import { appState } from './state.js';
-import { SHOP_CODES, DAY_BUCKET_KEYS, LRC_POOL_KEYS, DAY_SHORT_LABELS, SECTION_SHORT_NAMES } from '../core/constants.js';
+import { SHOP_CODES, LRC_GROUPS, DAY_BUCKET_KEYS, LRC_POOL_KEYS, DAY_SHORT_LABELS, SECTION_SHORT_NAMES } from '../core/constants.js';
 import { escapeHtml } from '../core/format.js';
-import { isFullEmailScope, hasAtLeastOneDayAndSection, detectActivePreset, buildLrcEligibleIndex, buildLrcShopHtml, buildUnassignedNocExceptionsHtml, buildAllShopsCombinedHtml } from '../core/lrcHtml.js';
+import { isFullEmailScope, hasAtLeastOneDayAndSection, detectActivePreset, buildLrcEligibleIndex, buildLrcShopHtml, buildUnassignedNocExceptionsHtml, buildAllShopsCombinedHtml, lrcTabKeys, lrcTabKeyFor, lrcScopeShops, lrcGroupMailboxes, buildLrcGroupHtml } from '../core/lrcHtml.js';
 
 export async function copyRichLrcHtml(btn) {
   if (btn.disabled) return;
@@ -29,11 +29,12 @@ export function renderLrcGenerator() {
   const tabsEl = document.getElementById('lrcShopTabs'); if (!tabsEl) return;
   const cfg = appState.lrcEmailConfig, full = isFullEmailScope(cfg), idx = buildLrcEligibleIndex(appState.plannedUnits, appState.winterPriorityActive), un = idx.unassigned;
   if (appState.selectedLrcShop === 'UNASSIGNED_NOC' && !un.length) appState.selectedLrcShop = 'SYM';
+  if (appState.selectedLrcShop !== 'ALL' && appState.selectedLrcShop !== 'UNASSIGNED_NOC') appState.selectedLrcShop = lrcTabKeyFor(appState.selectedLrcShop);
   const visUn = cfg.sections.SEC_C ? un.filter(u => cfg.days[u.dayBucket]).length : 0;
-  tabsEl.innerHTML = SHOP_CODES.map(c => { const sc = appState.shopConfigs[c], el = idx.byShop[c], v = el.filter(u => cfg.days[u.dayBucket] && cfg.sections[u.poolKey]).length; return `<button type="button" class="lrc-shop-btn ${appState.selectedLrcShop === c ? 'active' : ''}" data-lrc-shop="${c}">${escapeHtml(sc.lrcMailbox)} (${full ? el.length : v + '/' + el.length})</button>`; }).join('') +
+  tabsEl.innerHTML = lrcTabKeys().map(c => { const g = LRC_GROUPS[c], el = [].concat(...lrcScopeShops(c).map(s => idx.byShop[s])), v = el.filter(u => cfg.days[u.dayBucket] && cfg.sections[u.poolKey]).length, label = g ? g.shops.map(s => appState.shopConfigs[s].lrcMailbox).join(' + ') : appState.shopConfigs[c].lrcMailbox; return `<button type="button" class="lrc-shop-btn ${appState.selectedLrcShop === c ? 'active' : ''}" data-lrc-shop="${c}"${g ? ` title="${escapeHtml(g.name)}: one email for both shops"` : ''}>${escapeHtml(label)} (${full ? el.length : v + '/' + el.length})</button>`; }).join('') +
     (un.length ? `<button type="button" class="lrc-shop-btn ${appState.selectedLrcShop === 'UNASSIGNED_NOC' ? 'active' : ''}" data-lrc-shop="UNASSIGNED_NOC">NOC UNASSIGNED (${full ? un.length : visUn + '/' + un.length})</button>` : '') +
     `<button type="button" class="lrc-shop-btn ${appState.selectedLrcShop === 'ALL' ? 'active' : ''}" data-lrc-shop="ALL">ALL SHOPS COMBINED</button>`;
-  const scopeUnits = appState.selectedLrcShop === 'UNASSIGNED_NOC' ? un : (appState.selectedLrcShop === 'ALL' ? un.concat(...SHOP_CODES.map(c => idx.byShop[c])) : (idx.byShop[appState.selectedLrcShop] || []));
+  const scopeUnits = appState.selectedLrcShop === 'UNASSIGNED_NOC' ? un : (appState.selectedLrcShop === 'ALL' ? un.concat(...SHOP_CODES.map(c => idx.byShop[c])) : [].concat(...lrcScopeShops(appState.selectedLrcShop).map(c => idx.byShop[c] || [])));
   const dc = { DAY_0: 0, DAY_1: 0, DAY_2: 0, DAY_3: 0, EXT_4P: 0 }, sc2 = { SEC_A: 0, SEC_B: 0, SEC_C: 0 };
   for (const u of scopeUnits) { if (cfg.sections[u.poolKey]) dc[u.dayBucket]++; if (cfg.days[u.dayBucket]) sc2[u.poolKey]++; }
   const activePreset = detectActivePreset(cfg.days);
@@ -43,8 +44,9 @@ export function renderLrcGenerator() {
   if (copyRichBtn) copyRichBtn.disabled = !hasSel;
   if (expBtn) expBtn.disabled = !hasSel;
   let mb = '';
-  if (appState.selectedLrcShop === 'ALL') { mb = SHOP_CODES.map(c => appState.shopConfigs[c].lrcMailbox).join('; '); document.getElementById('lrcHeaderTitle').textContent = 'All 10 Regional LRC Mailboxes Combined'; copyMb.textContent = 'Copy All 10 "To:" Mailboxes'; expBtn.textContent = 'Export All 10 Shops (.csv)'; container.innerHTML = buildAllShopsCombinedHtml(appState); }
+  if (appState.selectedLrcShop === 'ALL') { mb = SHOP_CODES.map(c => appState.shopConfigs[c].lrcMailbox).join('; '); const n = SHOP_CODES.length; document.getElementById('lrcHeaderTitle').textContent = `All ${n} Regional LRC Mailboxes Combined`; copyMb.textContent = `Copy All ${n} "To:" Mailboxes`; expBtn.textContent = `Export All ${n} Shops (.csv)`; container.innerHTML = buildAllShopsCombinedHtml(appState); }
   else if (appState.selectedLrcShop === 'UNASSIGNED_NOC') { mb = 'NOC-MP-DESK'; document.getElementById('lrcHeaderTitle').textContent = 'NOC / MP Network Exceptions'; copyMb.textContent = 'Copy NOC Desk Tag'; expBtn.textContent = 'Export NOC Exceptions (.csv)'; container.innerHTML = buildUnassignedNocExceptionsHtml(un, appState); }
+  else if (LRC_GROUPS[appState.selectedLrcShop]) { const k = appState.selectedLrcShop, g = LRC_GROUPS[k]; mb = lrcGroupMailboxes(k, appState); document.getElementById('lrcHeaderTitle').textContent = `To: ${mb} — ${g.name} (${g.label})`; copyMb.textContent = `Copy "To:" (${mb})`; expBtn.textContent = `Export ${g.label} Instructions (.csv)`; container.innerHTML = buildLrcGroupHtml(k, appState, appState.plannedUnits, appState.shopStats, idx.byShop); }
   else { const sc = appState.shopConfigs[appState.selectedLrcShop]; mb = sc.lrcMailbox; document.getElementById('lrcHeaderTitle').textContent = `To: ${sc.lrcMailbox} — ${sc.name} (${sc.code})`; copyMb.textContent = `Copy "To:" (${sc.lrcMailbox})`; expBtn.textContent = `Export ${sc.code} Instructions (.csv)`; container.innerHTML = buildLrcShopHtml(appState.selectedLrcShop, appState, appState.plannedUnits, appState.shopStats, idx.byShop[appState.selectedLrcShop]); }
   copyMb.onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(mb); ok = true; } catch (_e) {} const p = copyMb.textContent; copyMb.textContent = ok ? `Copied: ${mb}` : mb; copyMb.classList.add('btn-active-state'); setTimeout(() => { copyMb.textContent = p; copyMb.classList.remove('btn-active-state'); }, 1500); };
 }

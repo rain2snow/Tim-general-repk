@@ -81,6 +81,23 @@ locomotive committed on the outgoing report is scored against the new one (`src/
   also show in the Inspector history. **Export Check (.csv)** exports the selected check(s).
 * The committer and time come from the log; a commitment made before logging started shows as *Not recorded*.
 
+## What the rebuild adds: shop network
+
+* **Waterloo (WAT, Bryant shop, Waterloo IA)** is an 11th target shop: in the capacity table, shop filter,
+  Inspector override and LRC tabs, and `WATERLOO IA` counts as at the shop. Its mailbox (`WATERLOO-LRC`),
+  50/50 caps, no LVVR and no metro transfer are **placeholders**: edit them under Adjust Pit Capacity.
+* **Nearest repair location**: a unit the rules leave with no shop (line point units, untagged trains to
+  non-shop stations) is given the closest shop, marked **≈ nearest** in the triage (hover for why) and
+  explained in the Inspector. Distance is straight-line km from the train destination (on a train) or the
+  present location, using station coordinates from the dispatch console. A station not in that table uses
+  a rough point for its state / province, then the LMS subregion's shop. The mapping takes no pit slot and
+  does not change the action. Exception units that were on the NOC tab now go to that shop's email.
+  (`src/core/nearestShop.js`; `scripts/build-station-geo.mjs` regenerates `src/core/stationGeo.js`.)
+* **WCT + KIR** share one LRC tab and email ("WoodcrestLRC + Kirk_Yard_Service_pit"): both shop blocks, both
+  mailboxes in Copy "To:", and the CSV export covers both (`LRC_GROUPS` in `constants.js`).
+* The parity e2e sets `globalThis.__TRAIL_LEGACY_NETWORK__` to compare against the original 10-shop planner;
+  `tests/e2e/network.mjs` covers the additions.
+
 ## Hosting on Cloudflare Pages (same as the dispatch console)
 
 Create a second Pages project from this repository:
