@@ -41,7 +41,10 @@ function normalise(html) {
     // ... and the shop-truck row repeats it above the button
     .replace(/<div style="margin-top:4px;"><span class="badge badge-green">✓ Committed to Address<\/span><\/div>(<div style="margin-top:4px;"><button)/g, '$1')
     // ... and the LRC email's [COMMITTED] tag names who committed
-    .replace(/\[COMMITTED — [^\]]*\]/g, '[COMMITTED]');
+    .replace(/\[COMMITTED — [^\]]*\]/g, '[COMMITTED]')
+    // compare 2 reports: unique locomotives with new / closed notes (strip boxes and CSV footer)
+    .replace(/<div class="audit-stat-box rb-loco-stat">.*?<\/span><\/div>/g, '')
+    .replace(/ \| Locomotives: \d+ with new notes \(\d+ new to report\), \d+ with closed notes \(\d+ cleared off report\)/g, '');
 }
 
 async function same(label, read) {
@@ -180,6 +183,9 @@ await both((p) => p.click('#useActiveAsBBtn'));
 await both((p) => p.setInputFiles('#compareFileInputA', { name: 'Trail Only Preformatted Report-Dec 02 2026-1243.csv', mimeType: 'text/csv', buffer: Buffer.from(nextDayCsv({ base: true })) }));
 await settle();
 await same('compare strip', html('#compareSummaryStrip'));
+// rebuild only: unique locomotives behind the new and closed notes (2 locos with new notes, 5 with closed)
+checks++;
+if (!/Unique Locos, New Notes2.*1 new to the report.*Unique Locos, Closed Notes5.*4 cleared off the report/.test(await re.page.textContent('#compareSummaryStrip'))) fail('compare strip: unique locomotive counts');
 for (const f of ['CHANGES', 'NEW', 'CLOSED', 'PERSISTENT', 'ALL']) {
   await both((p) => p.selectOption('#compareStatusFilter', f));
   await same(`compare ${f}`, html('#compareTableBody'));

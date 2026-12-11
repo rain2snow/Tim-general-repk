@@ -31,6 +31,9 @@ export const NoteDiffEngine = {
     let newUnitsCount = 0, clearedUnitsCount = 0;
     for (const uid of unitsB) if (!unitsA.has(uid)) newUnitsCount++;
     for (const uid of unitsA) if (!unitsB.has(uid)) clearedUnitsCount++;
-    return { fileAName: metaA?.fileName || 'File A', fileBName: metaB?.fileName || 'File B', totalA: mapA.size, totalB: mapB.size, unitsACount: unitsA.size, unitsBCount: unitsB.size, newCount, closedCount, persistentCount, netDelta: newCount - closedCount, newUnitsCount, clearedUnitsCount, records };
+    // added by the rebuild: unique locomotives behind the new and the closed notes
+    const newLocoCount = new Set(records.filter((r) => r.diffStatus === 'NEW').map((r) => r.id)).size;
+    const closedLocoCount = new Set(records.filter((r) => r.diffStatus === 'CLOSED').map((r) => r.id)).size;
+    return { fileAName: metaA?.fileName || 'File A', fileBName: metaB?.fileName || 'File B', totalA: mapA.size, totalB: mapB.size, unitsACount: unitsA.size, unitsBCount: unitsB.size, newCount, closedCount, persistentCount, netDelta: newCount - closedCount, newUnitsCount, clearedUnitsCount, newLocoCount, closedLocoCount, records };
   }
 };

@@ -19,7 +19,7 @@ export function buildCompareDiffCsvString(st) {
   for (const r of rows) lines.push([r.diffStatus, r.subType, r.id, r.locoType, r.notification, r.notifDate || '', r.trailOnlyHours, r.hoursDelta !== null ? r.hoursDelta : '', r.prevLocation || '', r.currLocation || '', r.train || '', r.trainDest || '', r.shop || '', r.region || '', r.comments || ''].map(csvEscape).join(','));
   if (d) {
     const sign = d.netDelta > 0 ? '+' : '';
-    lines.push(csvEscape(`# 2-File Note Diff | File A: ${d.fileAName} (${d.totalA} notes) -> File B: ${d.fileBName} (${d.totalB} notes) | New=+${d.newCount}, Closed=-${d.closedCount}, Open=${d.persistentCount}, Net=${sign}${d.netDelta}`));
+    lines.push(csvEscape(`# 2-File Note Diff | File A: ${d.fileAName} (${d.totalA} notes) -> File B: ${d.fileBName} (${d.totalB} notes) | New=+${d.newCount}, Closed=-${d.closedCount}, Open=${d.persistentCount}, Net=${sign}${d.netDelta} | Locomotives: ${d.newLocoCount} with new notes (${d.newUnitsCount} new to report), ${d.closedLocoCount} with closed notes (${d.clearedUnitsCount} cleared off report)`));
   }
   return { csv: lines.join('\n'), count: rows.length };
 }
