@@ -17,7 +17,7 @@
  * describeOps turns ops into log entries `{ unit, kind, text }`; with who and when added they are the
  * accountability log, and commitmentIndex / unitHistory read it back.
  */
-import { SHOP_SET, SHOP_CODES, FACTORY_SHOPS, CANONICAL_HEADERS, isValidShopOverride } from './constants.js';
+import { SHOP_SET, SHOP_CODES, FACTORY_SHOPS, CANONICAL_HEADERS, isValidShopOverride, isValidEtaOverride, DAY_SHORT_LABELS } from './constants.js';
 import { checkError, describeCheck } from './commitCheck.js';
 import { callsError, describeCalls } from './shopCalls.js';
 
@@ -119,6 +119,7 @@ export function opError(op) {
     case 'overrides':
       if (!isObj(v)) return 'A unit override must be an object.';
       if (v.manualShopOverride !== undefined && !isValidShopOverride(v.manualShopOverride)) return `Invalid manualShopOverride "${v.manualShopOverride}".`;
+      if (v.etaWindowOverride !== undefined && !isValidEtaOverride(v.etaWindowOverride)) return `Invalid etaWindowOverride "${v.etaWindowOverride}".`;
       if (v.plannerNote !== undefined && (typeof v.plannerNote !== 'string' || v.plannerNote.length > 2000)) return 'plannerNote must be text (2,000 characters at most).';
       return '';
     case 'audit':
@@ -151,6 +152,7 @@ export function describeOverride(unit, a, b) {
   if (Boolean(x.verifiedQuickFix) !== Boolean(y.verifiedQuickFix)) add(y.verifiedQuickFix ? 'QUICKFIX' : 'QUICKFIX_UNDO', y.verifiedQuickFix ? `Checked the SAP long text on ${unit}: quick fix confirmed` : `Put ${unit} back on the SAP -MORE hold`);
   if (Boolean(x.holdInYardIntercept) !== Boolean(y.holdInYardIntercept)) add(y.holdInYardIntercept ? 'HOLD' : 'HOLD_UNDO', y.holdInYardIntercept ? `Held ${unit} in the shop yard before departure` : `Released the yard hold on ${unit}`);
   if ((x.manualShopOverride || '') !== (y.manualShopOverride || '')) add('SHOP', y.manualShopOverride === 'NONE' ? `Set ${unit} to not assigned (no shop)` : y.manualShopOverride === 'MP' ? `Handed ${unit} to Motive Power` : y.manualShopOverride ? `Sent ${unit} to ${y.manualShopOverride} (manual shop)` : `Returned ${unit} to the automatic shop`);
+  if ((x.etaWindowOverride || '') !== (y.etaWindowOverride || '')) add('ETA', y.etaWindowOverride ? `Set the ETA window on ${unit} to ${DAY_SHORT_LABELS[y.etaWindowOverride]}` : `Returned ${unit} to the report's ETA`);
   if ((x.plannerNote || '') !== (y.plannerNote || '')) add('NOTE', y.plannerNote ? `Note on ${unit}: ${quote(y.plannerNote)}` : `Cleared the note on ${unit}`);
   return out;
 }
@@ -218,4 +220,4 @@ export function mergeLogs(a, b, max = 5000) {
 
 /** Every kind of accountability log entry; api/state rejects any other. Add a new kind here when a describe function makes one. */
 export const LOG_KINDS = ['COMMIT', 'UNCOMMIT', 'QUICKFIX', 'QUICKFIX_UNDO', 'HOLD', 'HOLD_UNDO', 'SHOP', 'NOTE', 'CAPACITY', 'SETTING', 'REPORT', 'AUDIT', 'RESET',
-  'CHECK', 'CHECK_CLOSED', 'CHECK_AT_SHOP', 'CHECK_IN_TRANSIT', 'CHECK_MISSED', 'CALL', 'CALL_UNDO', 'LOCK'];
+  'CHECK', 'CHECK_CLOSED', 'CHECK_AT_SHOP', 'CHECK_IN_TRANSIT', 'CHECK_MISSED', 'CALL', 'CALL_UNDO', 'LOCK', 'ETA'];

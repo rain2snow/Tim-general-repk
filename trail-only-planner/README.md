@@ -199,3 +199,13 @@ The Regional LRC Email Dispatch tab also has **Download Rich HTML (.html)** next
 Every build stamps the header version as `v1.5.<build>` (`vite.config.js`, `build-stamp` plugin). The build number is
 the git commit count, so each Cloudflare push gets a higher number; on a shallow clone it falls back to the UTC build
 time (`YYMMDDHHmm`). Hover the version to see the commit and build time.
+
+## Manual ETA window override
+
+The Unit Inspector has **Manual ETA Window Override** (rebuild network only): Auto, Today (0d), Tomorrow (+1d), Day +2,
+Day +3 or 4d+ Watch. It is stored on the unit override as `etaWindowOverride` (shared, logged as kind `ETA`, kept in
+the JSON bundle and the config hash). `TriageAllocator.allocate` replaces the unit's day offset with the chosen one
+(the report's offset stays on the unit as `etaOffsetDaysReport`, and `etaOverride` marks it), so the unit moves to that
+day in the triage filters, slot allocation, LRC day sections, Shop Calls and the lock summary. 4d+ Watch takes the
+unit out of the slots even when it is at the shop. The arrival badge shows "✎ <day>" with the report ETA under it, and
+LRC / CSV text says "(set by planner; report ETA …)". Reset to Auto clears it.

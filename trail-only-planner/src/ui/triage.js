@@ -75,7 +75,7 @@ export function renderTriageExplorer() {
     else if (u.override && u.override.manualShopOverride === 'NONE') sc = `<span class="badge">Not assigned</span>`;
     if (u.shopBasis) sc += ` <span class="badge" title="${escapeHtml(describeShopBasis(u.shopBasis))}">≈ nearest</span>`;
     if (u.unmappedShopWarning) sc += ` <span class="badge badge-amber">Unknown:${escapeHtml(u.rawShop)}</span>`;
-    if (u.override && (u.override.manualShopOverride || u.override.holdInYardIntercept || u.override.verifiedQuickFix || u.override.plannerNote)) sc += ` <span class="badge badge-blue">Edited</span>`;
+    if (u.override && (u.override.manualShopOverride || u.override.holdInYardIntercept || u.override.verifiedQuickFix || u.override.plannerNote || u.override.etaWindowOverride)) sc += ` <span class="badge badge-blue">Edited</span>`;
     const isConf = Boolean(u.override?.confirmedAddressed), flags = [];
     if (isConf) flags.push(committedBadge(u));
     if (u.shopTruckEligible) flags.push('<span class="badge badge-blue">Shop Truck OK</span>');

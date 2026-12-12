@@ -1,5 +1,5 @@
 /** Text, label and badge formatting shared by every view and export (pure: returns strings). */
-import { HUMAN_ACTION_LABELS, HUMAN_CATEGORY_LABELS, FRIENDLY_STATION_NAMES } from './constants.js';
+import { HUMAN_ACTION_LABELS, HUMAN_CATEGORY_LABELS, FRIENDLY_STATION_NAMES, DAY_SHORT_LABELS } from './constants.js';
 
 export function escapeHtml(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 export function csvEscape(val) { const s = String(val === null || val === undefined ? '' : val); return (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r')) ? '"' + s.replace(/"/g, '""') + '"' : s; }
@@ -18,6 +18,7 @@ export function formatDayOffsetToken(o) { return (o === null || o === undefined 
 export function humanActionLabel(c) { return HUMAN_ACTION_LABELS[c] || c; }
 export function humanCategoryLabel(c) { return HUMAN_CATEGORY_LABELS[c] || c; }
 export function formatEmailEtaText(u) {
+  if (u.etaOverride) return `${DAY_SHORT_LABELS[u.etaOverride]} (set by planner${u.train && u.trainEta ? '; report ETA ' + u.trainEta : ''})`;
   if (!u.train) return `In Yard Now (0d · ${u.hoursAtPresent}h dwell)`;
   if (!u.trainEta) return '—';
   const o = u.etaOffsetDays;
@@ -25,6 +26,7 @@ export function formatEmailEtaText(u) {
 }
 
 export function formatArrivalBadge(u) {
+  if (u.etaOverride) return `<span class="badge badge-blue" title="ETA window set by the planner">✎ ${escapeHtml(DAY_SHORT_LABELS[u.etaOverride])}</span><div class="muted" style="font-size:11px;margin-top:2px;">${u.train ? 'Report ETA ' + escapeHtml(u.trainEta || '—') : 'In yard: ' + escapeHtml(friendlyLocationShort(u.canonPresent))}</div>`;
   if (u.isPresentYardCapture) {
     const sl = u.targetShop || u.presDirectShop || friendlyLocationShort(u.canonPresent);
     if (!u.train) return `<span class="badge badge-green">At ${escapeHtml(sl)} Now (0d · ${u.hoursAtPresent}h)</span>`;
@@ -42,6 +44,7 @@ export function formatArrivalBadge(u) {
   return `<div class="mono" style="font-size:11.5px;">${escapeHtml(u.trainEta)}</div><div style="margin-top:2px;">${wc}</div>`;
 }
 export function formatInspectorArrivalSummary(u) {
+  if (u.etaOverride) return `${DAY_SHORT_LABELS[u.etaOverride]} (set by planner) | Report: ${u.train ? (u.trainEta || 'no ETA') + (u.etaOffsetDaysReport != null ? ' (' + (u.etaOffsetDaysReport >= 0 ? '+' : '') + u.etaOffsetDaysReport + 'd)' : '') : 'in yard at ' + formatStationDisplay(u.canonPresent)}`;
   if (u.isPresentYardCapture) {
     const sp = u.targetShop || friendlyLocationShort(u.canonPresent);
     if (!u.train) return `At ${sp} Now (0d · ${u.hoursAtPresent}h dwell)`;

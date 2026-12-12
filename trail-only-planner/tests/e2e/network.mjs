@@ -74,6 +74,20 @@ await page.waitForTimeout(200);
 const noneRow = await page.textContent('#triageTableBody tr[data-unit-id="CN8852"]');
 check(/Not assigned/.test(noneRow) && !/≈ nearest/.test(noneRow), 'not assigned clears the shop, nearest included');
 
+// manual ETA window: a Day +3 unit pulled in to tomorrow
+await page.evaluate(() => { const r = document.querySelector('#triageTableBody tr[data-unit-id="CN2244"]'); window.scrollTo(0, r.getBoundingClientRect().top + window.scrollY - 300); });
+await page.click('#triageTableBody tr[data-unit-id="CN2244"]');
+await page.waitForSelector('#inspectorDrawer.open');
+check((await page.inputValue('#ovEtaWindow')) === '', 'the ETA window starts on auto');
+await page.selectOption('#ovEtaWindow', 'DAY_1');
+await page.waitForTimeout(150);
+check(/Tomorrow \(\+1d\) \(set by planner\)/.test(await page.textContent('#inspectorDrawer')), 'the Inspector shows the planner-set window and the report ETA');
+await shot('network-eta-override.png');
+await page.click('#closeInspectorBtn');
+await page.waitForTimeout(200);
+const etaRow = await page.textContent('#triageTableBody tr[data-unit-id="CN2244"]');
+check(/✎ Tomorrow/.test(etaRow) && /Edited/.test(etaRow), 'the triage row shows the manual ETA window');
+
 // WCT + KIR in one LRC email
 await page.click('button[data-view="lrc"]');
 const tabs = await page.$$eval('#lrcShopTabs button', (b) => b.map((x) => x.getAttribute('data-lrc-shop')));

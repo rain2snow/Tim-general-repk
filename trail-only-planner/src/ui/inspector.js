@@ -19,6 +19,7 @@ export function renderInspector(id) {
   document.getElementById('ovVerifiedQuickFix').checked = Boolean(ov.verifiedQuickFix);
   const he = document.getElementById('ovHoldIntercept'); he.checked = Boolean(ov.holdInYardIntercept || (ov.manualShopOverride && ov.manualShopOverride === u.presDirectShop)); he.disabled = u.tier !== 'T2_AT_SHOP_OUTBOUND';
   document.getElementById('ovManualShop').value = ov.manualShopOverride || '';
+  const ee = document.getElementById('ovEtaWindow'); if (ee) ee.value = ov.etaWindowOverride || '';
   const ne = document.getElementById('ovPlannerNote'); if (document.activeElement !== ne) ne.value = ov.plannerNote || '';
   const fields = [
     ['Current Location', `${formatStationDisplay(u.canonPresent)} (${u.hoursAtPresent}h dwell)`],

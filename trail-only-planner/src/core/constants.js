@@ -117,3 +117,8 @@ export const HUMAN_CATEGORY_LABELS = { HEAVY_SHOP_BAY: 'Heavy Bay / Set-Out', SC
 export const FRIENDLY_STATION_NAMES = { 'WINSYMYARMB': 'Winnipeg Symington', 'TORMACYARON': 'Toronto MacMillan', 'EDMONTON AB': 'Edmonton Walker', 'VANTHOYARBC': 'Vancouver Thornton', 'MONTASYARQC': 'Montreal Taschereau', 'MARKHAM IL': 'Woodcrest / Markham', 'PROCTOR MN': 'Proctor Yard', 'MEMPHIS TN': 'Memphis Johnston', 'KIRYARD IN': 'Gary Kirk Yard', 'PRIGEORGEBC': 'Prince George', 'BRAINTTERON': 'Brampton BIT', 'MALPORT ON': 'Malport Yard', 'CHIINTTERIL': 'Chicago Harvey IT', 'MEMINTTERTN': 'Memphis Intermodal', 'NVANCOUVEBC': 'North Vancouver', 'VANCOUVERBC': 'Vancouver', 'COQUITLAMBC': 'Coquitlam', 'NEWWESTMIBC': 'New Westminster', 'STLAMBERTQC': 'St-Lambert', 'SCOTFORD AB': 'Scotford Yard', 'PRIRUPERTBC': 'Prince Rupert', 'CALLOGPARAB': 'Calgary Logistics', 'SASKATOONSK': 'Saskatoon' };
 export const WEEKDAYS_UTC = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], MONTHS_UTC = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 export const POOL_BADGE_LABELS = { SEC_A: 'Sec A', SEC_B: 'Sec B', SEC_C: 'Sec C' };
+
+/** Rebuild: the planner can set a unit's ETA window by hand (Inspector). The value replaces the report's day offset. */
+export const ETA_OVERRIDE_KEYS = ['DAY_0', 'DAY_1', 'DAY_2', 'DAY_3', 'EXT_4P'];
+export const ETA_OVERRIDE_OFFSET = { DAY_0: 0, DAY_1: 1, DAY_2: 2, DAY_3: 3, EXT_4P: 4 };
+export const isValidEtaOverride = (v) => ETA_OVERRIDE_KEYS.includes(v);
