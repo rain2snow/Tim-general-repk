@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { callKeys, buildCall, lockCommitments, lockDrift, markCall, callsError, describeCalls, buildCommitmentEmailHtml, lockMailboxes, buildLockCsvString, trimCalls, lockSummary, buildCommitmentEml } from '../../src/core/shopCalls.js';
 import { opError, describeOps, toShared, fromShared, emptyShared } from '../../src/core/shared.js';
 import { StateVault } from '../../src/core/vault.js';
+import { richHtmlDocument } from '../../src/core/exports.js';
 import { plan, baseState } from './helpers.js';
 
 const ov = { CN3066: { confirmedAddressed: true, plannerNote: 'pit 2' }, CN2949: { confirmedAddressed: true }, CN2821: { confirmedAddressed: true } };
@@ -65,6 +66,11 @@ describe('shop calls', () => {
     const html = buildCommitmentEmailHtml(lock, c);
     expect(html).toMatch(/Motive Power \(1\).*CN5470.*MP to swap/s);
     expect(lockMailboxes(lock, shops)).toBe('SYM-LRC; MACLRC; NOC-MP-DESK');
+    const doc = richHtmlDocument('Commitments <Dec 2>', html, lockMailboxes(lock, shops));
+    expect(doc.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(doc).toContain('<title>Commitments &lt;Dec 2&gt;</title>');
+    expect(doc).toContain('To: SYM-LRC; MACLRC; NOC-MP-DESK');
+    expect(doc).toContain(html);
     const eml = buildCommitmentEml(lock, c);
     expect(eml).toMatch(/^To: SYM-LRC; MACLRC; NOC-MP-DESK\r\nSubject: Trail-Only Shop Commitments - .*1 MP\)\r\nX-Unsent: 1\r\n/);
     const body = eml.split('\r\n\r\n')[1].replace(/\r\n/g, '');

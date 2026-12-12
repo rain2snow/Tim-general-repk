@@ -42,6 +42,7 @@ export function renderLrcGenerator() {
   const hasSel = hasAtLeastOneDayAndSection(cfg);
   const container = document.getElementById('lrcHtmlContainer'), copyMb = document.getElementById('copyMailboxBtn'), expBtn = document.getElementById('exportShopInstrCsvBtn'), copyRichBtn = document.getElementById('copyRichHtmlBtn');
   if (copyRichBtn) copyRichBtn.disabled = !hasSel;
+  const dlRich = document.getElementById('downloadRichHtmlBtn'); if (dlRich) dlRich.disabled = !hasSel;
   if (expBtn) expBtn.disabled = !hasSel;
   let mb = '';
   if (appState.selectedLrcShop === 'ALL') { mb = SHOP_CODES.map(c => appState.shopConfigs[c].lrcMailbox).join('; '); const n = SHOP_CODES.length; document.getElementById('lrcHeaderTitle').textContent = `All ${n} Regional LRC Mailboxes Combined`; copyMb.textContent = `Copy All ${n} "To:" Mailboxes`; expBtn.textContent = `Export All ${n} Shops (.csv)`; container.innerHTML = buildAllShopsCombinedHtml(appState); }

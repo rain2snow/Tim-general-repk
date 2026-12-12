@@ -114,7 +114,7 @@ The app opens on **0. Shop Calls**, the orchestrator's daily routine with motive
 3. **Lock in & send** freezes the commitments (shared collection `calls`, keyed by report date) and shows
    one summary email: boxes at the top for planned today / tomorrow / day +2 and later / Motive Power / total,
    then one block per shop (with its today / tomorrow split) and a **Motive Power** section listing every unit
-   whose manual shop override is MP (`lock.mp`, committed or not). Buttons: Copy email, Copy "To:" (shop
+   whose manual shop override is MP (`lock.mp`, committed or not). Buttons: Copy rich HTML (paste formatted into Outlook), Download rich HTML (.html, with the To: line), Copy "To:" (shop
    mailboxes plus NOC-MP-DESK when MP has units), **Export email (.eml)** (opens in Outlook as an unsent
    message with To, Subject and the HTML body) and CSV (MP units included). A commitment changed after the
    lock is flagged until you re-lock.
@@ -190,3 +190,6 @@ tests/      unit (Vitest) and e2e (Playwright: parity, accountability incl. the 
 | `trail-planner.activity.v1` | accountability log (last 5,000 entries) |
 | `trail-planner.sync-base.v1` | hosted: last synced server state, so unsent changes survive a reload |
 | `trail-planner.outbox.v1` | hosted: log entries not yet sent |
+
+The Regional LRC Email Dispatch tab also has **Download Rich HTML (.html)** next to the 1-click copy (rebuild network only;
+`richHtmlDocument` in `core/exports.js` wraps the email body as a standalone page).

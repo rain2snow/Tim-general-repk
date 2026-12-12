@@ -4,7 +4,7 @@
  */
 import { SHOP_CODES, DAY_SHORT_LABELS, SECTION_SHORT_NAMES } from './constants.js';
 import { StateVault } from './vault.js';
-import { csvEscape, shortTierLabel, humanActionLabel, humanCategoryLabel, formatStationDisplay, formatEmailEtaText } from './format.js';
+import { escapeHtml, csvEscape, shortTierLabel, humanActionLabel, humanCategoryLabel, formatStationDisplay, formatEmailEtaText } from './format.js';
 import { getFilteredShopTruckUnits, getFilteredCompareRecords } from './filters.js';
 import { buildLrcEligibleIndex, lrcScopeShops } from './lrcHtml.js';
 
@@ -48,4 +48,9 @@ export function buildShopInstructionsCsvString(st, scope) {
   for (const u of scoped) { const sc = u.targetShop ? st.shopConfigs[u.targetShop] : null; lines.push([u.targetShop || 'NOC_UNASSIGNED', sc ? sc.name : 'NOC', sc ? sc.lrcMailbox : 'NOC-MP-DESK', DAY_SHORT_LABELS[u.dayBucket], SECTION_SHORT_NAMES[u.poolKey], u.slotRank ?? '', u.id, u.locoType, u.override?.confirmedAddressed ? 'COMMITTED' : 'PENDING', shortTierLabel(u.tier), humanActionLabel(u.action), humanCategoryLabel(u.repairCategory), u.isLvvrDefect ? 'YES' : 'NO', u.trailOnlyHours, formatStationDisplay(u.canonPresent), u.train || '', formatStationDisplay(u.canonDest), formatEmailEtaText(u), u.notification, u.comments, u.override?.plannerNote || ''].map(csvEscape).join(',')); }
   lines.push(csvEscape(`# Shop Instructions (${s}) | ${scoped.length} unit(s) | ${StateVault.formatLrcEmailAuditStamp(st, st.configHash)}`));
   return { csv: lines.join('\n'), count: scoped.length, scope: s };
+}
+
+/** A rich-HTML email body as a standalone .html file: opens in any browser, and Ctrl+A / Ctrl+C pastes it formatted into Outlook. */
+export function richHtmlDocument(title, bodyHtml, to) {
+  return `<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body style="margin:16px;background:#FFFFFF;">${to ? `<p style="font-family:Segoe UI,Arial,sans-serif;font-size:12px;color:#52565B;margin:0 0 8px;">To: ${escapeHtml(to)}</p>` : ''}${bodyHtml}</body></html>\n`;
 }

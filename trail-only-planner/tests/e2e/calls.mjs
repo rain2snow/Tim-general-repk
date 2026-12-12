@@ -64,6 +64,9 @@ check((await page.textContent('#callCopyToBtn')).includes('SYM-LRC; MACLRC; NOC-
 const [eml] = await Promise.all([page.waitForEvent('download'), page.click('#callEmlBtn')]);
 const emlText = await (await import('node:fs/promises')).readFile(await eml.path(), 'utf8');
 check(eml.suggestedFilename() === 'trail-only-commitments-2026-12-02.eml' && /^To: SYM-LRC; MACLRC; NOC-MP-DESK\r\n/.test(emlText) && /X-Unsent: 1/.test(emlText), 'the summary exports as an email file ready to send');
+const [htmlDl] = await Promise.all([page.waitForEvent('download'), page.click('#callHtmlBtn')]);
+const richText = await (await import('node:fs/promises')).readFile(await htmlDl.path(), 'utf8');
+check(htmlDl.suggestedFilename() === 'trail-only-commitments-2026-12-02.html' && /^<!DOCTYPE html>/.test(richText) && /To: SYM-LRC; MACLRC; NOC-MP-DESK/.test(richText) && /Planned today/.test(richText) && /Motive Power \(1\)/.test(richText), 'the summary downloads as rich HTML');
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#callCsvBtn')]);
 check(dl.suggestedFilename() === 'trail-only-locked-commitments-2026-12-02.csv', 'the locked list downloads as a CSV');
 await toTabs();

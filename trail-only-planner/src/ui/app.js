@@ -15,7 +15,7 @@ import { commitmentIndex } from '../core/shared.js';
 import { snapshotCommitments, scoreCommitments, addCheck } from '../core/commitCheck.js';
 import { runSelfTests } from '../core/selfTests.js';
 import { formatLrcVectorCell, buildLrcShopHtml, buildUnassignedNocExceptionsHtml, buildAllShopsCombinedHtml } from '../core/lrcHtml.js';
-import { buildPlannedCsvString, buildComplianceAuditCsvString, buildShopInstructionsCsvString, buildShopTruckCsvString, buildCompareDiffCsvString } from '../core/exports.js';
+import { buildPlannedCsvString, buildComplianceAuditCsvString, buildShopInstructionsCsvString, buildShopTruckCsvString, buildCompareDiffCsvString, richHtmlDocument } from '../core/exports.js';
 import { showError, clearError, renderOutdatedFileWarning } from './banners.js';
 import { renderKpis, renderShopOverviewStrip, renderCapacityTable } from './dashboard.js';
 import { renderMultiSelectFilters, renderTriageExplorer, resetAllExplorerFilters } from './triage.js';
@@ -239,6 +239,8 @@ function wireEvents() {
   document.getElementById('lrcFilterBar').addEventListener('click', e => { const p = e.target.closest('button[data-lrc-preset]'); if (p) { applyPresetToDays(p.getAttribute('data-lrc-preset')); renderLrcGenerator(); return; } if (e.target.closest('button[data-lrc-reset]')) { appState.lrcEmailConfig = StateVault.cloneDefaultLrcEmailConfig(); renderLrcGenerator(); } });
   document.getElementById('lrcFilterBar').addEventListener('change', e => { const d = e.target.getAttribute('data-lrc-day'), s = e.target.getAttribute('data-lrc-sec'); if (d) { appState.lrcEmailConfig.days[d] = Boolean(e.target.checked); renderLrcGenerator(); } else if (s) { appState.lrcEmailConfig.sections[s] = Boolean(e.target.checked); renderLrcGenerator(); } });
   document.getElementById('copyRichHtmlBtn').addEventListener('click', e => copyRichLrcHtml(e.currentTarget));
+  const lrcDl = document.getElementById('downloadRichHtmlBtn');
+  if (lrcDl) lrcDl.addEventListener('click', () => { if (lrcDl.disabled) return; const scope = String(appState.selectedLrcShop || 'lrc').toLowerCase(); triggerBlobDownload(`lrc-${scope}-${appState.anchorDate}.html`, richHtmlDocument(document.getElementById('lrcHeaderTitle').textContent, document.getElementById('lrcHtmlContainer').innerHTML), 'text/html;charset=utf-8'); });
   document.getElementById('exportShopInstrCsvBtn').addEventListener('click', () => { const b = buildShopInstructionsCsvString(appState, appState.selectedLrcShop); triggerBlobDownload(`shop-instructions-${String(b.scope).toLowerCase()}-${appState.anchorDate}-${appState.configHash.slice(1)}.csv`, b.csv, 'text/csv;charset=utf-8'); openPortableModal('shop_csv'); });
   document.getElementById('auditPrevPlanTopBtn').addEventListener('click', () => openPortableModal('prev_json'));
   document.getElementById('loadPrevPlanBtn').addEventListener('click', () => openPortableModal('prev_json'));
@@ -352,6 +354,7 @@ function wireShopCalls() {
     }
     if (t.closest('#callCopyHtmlBtn')) { copyHtml(t.closest('#callCopyHtmlBtn'), document.getElementById('callEmail')); return; }
     if (t.closest('#callCopyToBtn')) { const b = t.closest('#callCopyToBtn'), mb = lockMailboxes(callsToday().lock, appState.shopConfigs); try { await navigator.clipboard.writeText(mb); } catch (_e) { /* shown below */ } const p = b.textContent; b.textContent = `Copied: ${mb}`; setTimeout(() => { b.textContent = p; }, 1500); return; }
+    if (t.closest('#callHtmlBtn')) { const lock = callsToday().lock; triggerBlobDownload(`trail-only-commitments-${appState.anchorDate}.html`, richHtmlDocument(`Trail-Only Shop Commitments ${appState.anchorDate}`, document.getElementById('callEmail').innerHTML, lockMailboxes(lock, appState.shopConfigs)), 'text/html;charset=utf-8'); return; }
     if (t.closest('#callEmlBtn')) { triggerBlobDownload(`trail-only-commitments-${appState.anchorDate}.eml`, buildCommitmentEml(callsToday().lock, { units: appState.plannedUnits, shopConfigs: appState.shopConfigs, anchorDate: appState.anchorDate, calls: callsToday() }), 'message/rfc822'); return; }
     if (t.closest('#callCsvBtn')) { triggerBlobDownload(`trail-only-locked-commitments-${appState.anchorDate}.csv`, buildLockCsvString(callsToday().lock, { units: appState.plannedUnits, anchorDate: appState.anchorDate }), 'text/csv;charset=utf-8'); return; }
     const tr = t.closest('tr[data-unit-id]');
