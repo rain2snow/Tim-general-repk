@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { callKeys, buildCall, lockCommitments, lockDrift, markCall, callsError, describeCalls, buildCommitmentEmailHtml, lockMailboxes, buildLockCsvString, trimCalls, lockSummary, buildCommitmentEml, arrivalRank } from '../../src/core/shopCalls.js';
+import { callKeys, buildCall, lockCommitments, lockDrift, markCall, callsError, describeCalls, buildCommitmentEmailHtml, lockMailboxes, buildLockCsvString, trimCalls, lockSummary, buildCommitmentEml, arrivalRank, buildBreakdownHtml, buildBreakdownCsvString } from '../../src/core/shopCalls.js';
 import { opError, describeOps, toShared, fromShared, emptyShared } from '../../src/core/shared.js';
 import { StateVault } from '../../src/core/vault.js';
 import { richHtmlDocument } from '../../src/core/exports.js';
@@ -78,6 +78,17 @@ describe('shop calls', () => {
     expect(Buffer.from(body, 'base64').toString('utf8')).toBe(html);
     expect(buildLockCsvString(lock, { units: p2.units, anchorDate: '2026-12-02' })).toMatch(/CN5470,MP,Motive Power to Handle/);
     expect(lockCommitments({ units: plan(baseState({ unitOverrides: { CN5470: { manualShopOverride: 'MP' } } })).units, commitments: new Map(), anchorDate: '2026-12-02', by: 'Ann', at: 't' }).items).toEqual([]);
+  });
+  it('exports every shop breakdown for the call (HTML and CSV)', () => {
+    const c = { ...ctx, shopConfigs: StateVault.cloneFactoryShops(), anchorDate: '2026-12-02' };
+    const html = buildBreakdownHtml(c);
+    expect(callKeys().every((k) => html.includes(k === 'CHI' ? 'WCT + KIR' : `${k} — `))).toBe(true);
+    expect(html).toMatch(/SYM — Winnipeg Symington.*At the shop now \(3\).*CN3066.*Inbound by train \(9\).*In the vicinity: shop truck candidates \(5\)/s);
+    expect(html).toMatch(/WCT \+ KIR/);
+    const rows = buildBreakdownCsvString(c).split('\n');
+    const withShop = p.units.filter((u) => u.targetShop).length;
+    expect(rows).toHaveLength(withShop + 2);
+    expect(rows[1]).toMatch(/^2026-12-02,SYM,At the shop now,CN3066,/);
   });
   it('keeps the newest 30 days', () => {
     const many = {}; for (let d = 1; d <= 31; d++) many[`2026-10-${String(d).padStart(2, '0')}`] = { date: 'x', shops: {} };

@@ -37,6 +37,11 @@ check(vic.head[2] === 'Arrival' && vic.rows.length && vic.rows.every((t) => /Sta
 check(/^CN\d+\s*[A-Z]{2,3}/.test(firstRow.trim()) && /Now: /.test(firstRow), `each row shows the status and the current location (${firstRow.trim().slice(0, 60)})`);
 check((await page.textContent('#shopCallProgress')) === '0/10', 'ten calls to make (WCT + KIR together)');
 check((await page.textContent('.call-title')).startsWith('SYM'), 'starts with the first shop');
+const [bd] = await Promise.all([page.waitForEvent('download'), page.click('#bdHtmlBtn')]);
+const bdText = await (await import('node:fs/promises')).readFile(await bd.path(), 'utf8');
+check(bd.suggestedFilename() === 'trail-only-shop-breakdown-2026-12-02.html' && /Trail-Only Shop Breakdown/.test(bdText) && /SYM-LRC/.test(bdText) && /WCT \+ KIR/.test(bdText) && /In the vicinity: shop truck candidates/.test(bdText), 'every shop\'s breakdown downloads for the shops to prepare');
+const [bdc] = await Promise.all([page.waitForEvent('download'), page.click('#bdCsvBtn')]);
+check(bdc.suggestedFilename() === 'trail-only-shop-breakdown-2026-12-02.csv', 'and as a CSV');
 const heads = await page.$$eval('.call-section-head strong', (h) => h.map((x) => x.textContent));
 check(heads[0] === 'At the shop now (3)' && /^Inbound by train \(9\)/.test(heads[1]) && /^In the vicinity: shop truck candidates \(5\)/.test(heads[2]), `the call lists at shop, inbound and nearby units (${heads.join(' | ')})`);
 await page.click('[data-call-commit="CN3066"]');

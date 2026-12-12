@@ -28,7 +28,7 @@ import { triggerBlobDownload, openPortableModal, applyJsonFromModal } from './mo
 import { renderSelfTestsDrawer } from './selfTestDrawer.js';
 import { renderAccountability } from './accountabilityView.js';
 import { renderShopCalls, callsToday } from './shopCallView.js';
-import { markCall, lockCommitments, trimCalls, buildLockCsvString, lockMailboxes, buildCommitmentEml } from '../core/shopCalls.js';
+import { markCall, lockCommitments, trimCalls, buildLockCsvString, lockMailboxes, buildCommitmentEml, buildBreakdownHtml, buildBreakdownCsvString, callKeys, callShops } from '../core/shopCalls.js';
 import { loadPlan } from './persist.js';
 import { initIdentity, plannerName } from './identity.js';
 import { initSync, noteChange, flushNow, pollNow, syncNow, pendingCount, resetLogged, sync, syncLabel } from './sharedState.js';
@@ -362,6 +362,12 @@ function wireShopCalls() {
     }
     if (t.closest('#callCopyHtmlBtn')) { copyHtml(t.closest('#callCopyHtmlBtn'), document.getElementById('callEmail')); return; }
     if (t.closest('#callCopyToBtn')) { const b = t.closest('#callCopyToBtn'), mb = lockMailboxes(callsToday().lock, appState.shopConfigs); try { await navigator.clipboard.writeText(mb); } catch (_e) { /* shown below */ } const p = b.textContent; b.textContent = `Copied: ${mb}`; setTimeout(() => { b.textContent = p; }, 1500); return; }
+    const bdCtx = () => ({ units: appState.plannedUnits, shopConfigs: appState.shopConfigs, winterPriorityActive: appState.winterPriorityActive, anchorDate: appState.anchorDate });
+    const bdTo = () => callKeys().flatMap((k) => callShops(k)).map((c) => appState.shopConfigs[c].lrcMailbox).join('; ');
+    if (t.closest('#bdCopyBtn')) { const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-99999px;top:0;'; box.innerHTML = buildBreakdownHtml(bdCtx()); document.body.appendChild(box); await copyHtml(t.closest('#bdCopyBtn'), box); box.parentNode.removeChild(box); return; }
+    if (t.closest('#bdHtmlBtn')) { triggerBlobDownload(`trail-only-shop-breakdown-${appState.anchorDate}.html`, richHtmlDocument(`Trail-Only Shop Breakdown ${appState.anchorDate}`, buildBreakdownHtml(bdCtx()), bdTo()), 'text/html;charset=utf-8'); return; }
+    if (t.closest('#bdCsvBtn')) { triggerBlobDownload(`trail-only-shop-breakdown-${appState.anchorDate}.csv`, buildBreakdownCsvString(bdCtx()), 'text/csv;charset=utf-8'); return; }
+    if (t.closest('#bdToBtn')) { const b = t.closest('#bdToBtn'), mb = bdTo(); try { await navigator.clipboard.writeText(mb); } catch (_e) { /* shown below */ } const pv = b.textContent; b.textContent = 'Copied'; setTimeout(() => { b.textContent = pv; }, 1500); return; }
     if (t.closest('#callHtmlBtn')) { const lock = callsToday().lock; triggerBlobDownload(`trail-only-commitments-${appState.anchorDate}.html`, richHtmlDocument(`Trail-Only Shop Commitments ${appState.anchorDate}`, document.getElementById('callEmail').innerHTML, lockMailboxes(lock, appState.shopConfigs)), 'text/html;charset=utf-8'); return; }
     if (t.closest('#callEmlBtn')) { triggerBlobDownload(`trail-only-commitments-${appState.anchorDate}.eml`, buildCommitmentEml(callsToday().lock, { units: appState.plannedUnits, shopConfigs: appState.shopConfigs, anchorDate: appState.anchorDate, calls: callsToday() }), 'message/rfc822'); return; }
     if (t.closest('#callCsvBtn')) { triggerBlobDownload(`trail-only-locked-commitments-${appState.anchorDate}.csv`, buildLockCsvString(callsToday().lock, { units: appState.plannedUnits, anchorDate: appState.anchorDate }), 'text/csv;charset=utf-8'); return; }

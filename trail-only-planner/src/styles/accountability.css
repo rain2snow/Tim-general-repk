@@ -58,3 +58,6 @@ tr.acc-missed td { background: var(--red-bg); }
 /* Old Defect Notes card: the days box */
 .kpi-days { display: flex; align-items: center; gap: 4px; cursor: default; }
 .kpi-days input { width: 56px; padding: 1px 4px; font: inherit; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
+
+/* Shop Breakdown: export every shop before the call */
+.call-export { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0 4px; }

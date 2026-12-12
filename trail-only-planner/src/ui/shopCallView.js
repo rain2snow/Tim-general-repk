@@ -48,7 +48,7 @@ function stepper(keys, rec, cur) {
     return `<button type="button" class="call-step ${k === cur ? 'active' : ''} ${done ? 'done' : ''}" data-call-key="${k}" title="${escapeHtml(callLabel(k, appState.shopConfigs))}">${done ? '✓ ' : ''}${escapeHtml(k)}<span class="call-step-n">${c.committed}/${c.total}</span></button>`;
   }).join('');
   const lock = rec.lock;
-  return `<div class="call-stepper"><span class="call-progress"><strong>${covered} of ${keys.length}</strong> shops covered</span>${chips}<button type="button" class="call-step send ${cur === SEND ? 'active' : ''} ${lock ? 'done' : ''}" data-call-key="${SEND}">${lock ? '✓ Locked' : '🔒 Lock in &amp; send'}</button></div>`;
+  return `<div class="call-export"><span class="muted">Before the call, send every shop its breakdown:</span><button type="button" class="btn btn-sm" id="bdCopyBtn">Copy all shops (rich HTML)</button><button type="button" class="btn btn-sm" id="bdHtmlBtn">Download all shops (.html)</button><button type="button" class="btn btn-sm" id="bdCsvBtn">Download all shops (.csv)</button><button type="button" class="btn btn-sm" id="bdToBtn">Copy "To:" (all shops)</button></div><div class="call-stepper"><span class="call-progress"><strong>${covered} of ${keys.length}</strong> shops covered</span>${chips}<button type="button" class="call-step send ${cur === SEND ? 'active' : ''} ${lock ? 'done' : ''}" data-call-key="${SEND}">${lock ? '✓ Locked' : '🔒 Lock in &amp; send'}</button></div>`;
 }
 
 function renderShop(key, rec, keys) {

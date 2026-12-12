@@ -239,3 +239,11 @@ In the rebuild network (not legacy) the Compare strip counts locomotives, with t
 **Newly Generated (Units)** = units new to the report, **Closed (Units)** = units cleared off the report, **Still on
 Both Reports**, and **Net Delta (Units)**. The two "Unique Locos" cards are gone, and the tab count is new + cleared
 units. The table still lists each note. Legacy mode keeps the original note-count strip.
+
+## Shop Breakdown export (all shops, before the call)
+
+Above the shop chips: **Copy all shops (rich HTML)**, **Download all shops (.html)**, **Download all shops (.csv)** and
+**Copy "To:" (all shops)**. `buildBreakdownHtml` / `buildBreakdownCsvString` in `core/shopCalls.js` list every call
+(WCT + KIR together) with its three sections, and for each unit: status, current location, train → destination, arrival,
+plan and day, work type, FRA overdue, [COMMITTED], defect and planner note, plus km to the shop and shop-truck OK for the
+vicinity list.

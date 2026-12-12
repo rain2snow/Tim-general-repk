@@ -225,3 +225,47 @@ export function buildLockCsvString(lock, { units, anchorDate }) {
   lines.push(csvEscape(`# Locked commitments | ${anchorDate} | ${lockSummary(lock, units).total} unit(s) | locked by ${lock ? lock.by : ''} at ${lock ? lock.at : ''}`));
   return lines.join('\n');
 }
+
+/* ------------------------------------------------------------------ pre-call pack: every shop's breakdown */
+
+const BD_SECTIONS = [['atShop', 'At the shop now'], ['inbound', 'Inbound by train'], ['vicinity', 'In the vicinity: shop truck candidates']];
+const arrivalText = (u) => (u.train ? formatEmailEtaText(u) : `In yard now (${u.hoursAtPresent}h)`);
+
+/** Every shop's breakdown (at shop / inbound / shop truck candidates) as Outlook-safe HTML, so shops can prepare for the call. */
+export function buildBreakdownHtml({ units, shopConfigs, winterPriorityActive, anchorDate }) {
+  const ctx = { units, shopConfigs, winterPriorityActive };
+  const calls = callKeys().map((k) => ({ k, c: buildCall(k, ctx) }));
+  const total = calls.reduce((n, x) => n + x.c.total, 0);
+  let html = `<table style="width:100%;border-collapse:collapse;"><tr><td style="background-color:#202124;color:#FFFFFF;padding:10px 12px;font-weight:bold;font-size:14px;">Trail-Only Shop Breakdown — ${escapeHtml(shortDate(anchorDate))} report | ${callKeys().length} shops | ${total} locomotive(s) | for the shop call</td></tr></table>`;
+  for (const { k, c } of calls) {
+    const mb = callShops(k).map((s) => shopConfigs[s].lrcMailbox).join('; ');
+    html += `<h3 style="margin:18px 0 4px;font-size:14px;color:#202124;">${escapeHtml(callLabel(k, shopConfigs))} <span style="font-weight:normal;color:#52565B;font-size:11.5px;">To: ${escapeHtml(mb)} · at shop ${c.atShop.length} · inbound ${c.inbound.length} · shop truck ${c.vicinity.length}</span></h3>`;
+    for (const [key, title] of BD_SECTIONS) {
+      const list = c[key];
+      if (!list.length) { html += `<p style="margin:6px 0;font-size:12px;"><strong>${title}</strong>: none.</p>`; continue; }
+      html += `<h4 style="margin:10px 0 4px;font-size:12.5px;">${title} (${list.length})</h4><table style="width:100%;border-collapse:collapse;"><tr><th style="${TH}">Unit</th><th style="${TH}">Status</th><th style="${TH}">Current location</th><th style="${TH}">Train → destination</th><th style="${TH}">Arrival</th><th style="${TH}">Plan</th><th style="${TH}">Work</th><th style="${TH}">Defect / note</th></tr>`;
+      for (const u of list) {
+        const ov = u.override || {};
+        html += `<tr><td style="${TD}font-family:Consolas,monospace;"><strong>${escapeHtml(u.id)}</strong> ${escapeHtml(u.locoType || '')}${ov.confirmedAddressed ? ' <strong style="color:#166534;">[COMMITTED]</strong>' : ''}</td><td style="${TD}">${escapeHtml(u.status || '')}</td><td style="${TD}">${escapeHtml(formatStationDisplay(u.canonPresent))} (${u.hoursAtPresent}h)${key === 'vicinity' && u.callKm != null ? `<br><span style="color:#52565B;">~${u.callKm} km to ${escapeHtml(u.targetShop)}</span>` : ''}</td><td style="${TD}">${u.train ? `${escapeHtml(u.train)} → ${escapeHtml(formatStationDisplay(u.canonDest))}` : '—'}</td><td style="${TD}">${escapeHtml(arrivalText(u))}</td><td style="${TD}">${escapeHtml(humanActionLabel(u.action))}${u.dayBucket && DAY_SHORT_LABELS[u.dayBucket] ? ' · ' + escapeHtml(DAY_SHORT_LABELS[u.dayBucket]) : ''}${key === 'vicinity' ? (u.shopTruckEligible ? ' · shop truck OK' : ' · needs the shop') : ''}</td><td style="${TD}">${escapeHtml(humanCategoryLabel(u.repairCategory))}${u.isFraOverdue ? ' <strong style="color:#B91C1C;">FRA OVERDUE</strong>' : ''}</td><td style="${TD}">${escapeHtml(u.notification || '')}${ov.plannerNote ? `<br><strong style="color:#1E40AF;">Note: ${escapeHtml(ov.plannerNote)}</strong>` : ''}</td></tr>`;
+      }
+      html += '</table>';
+    }
+  }
+  return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:12px;color:#202124;">${html}</div>`;
+}
+
+/** Every shop's breakdown as CSV: one row per unit. */
+export function buildBreakdownCsvString({ units, shopConfigs, winterPriorityActive, anchorDate }) {
+  const ctx = { units, shopConfigs, winterPriorityActive }, lines = ['REPORT_DATE,SHOP_CALL,SECTION,UNIT_ID,LOCO_TYPE,STATUS,CURRENT_LOCATION,HOURS_AT_LOCATION,TRAIN,TRAIN_DESTINATION,ARRIVAL,KM_TO_SHOP,TARGET_SHOP,PLAN_ACTION,DAY,SHOP_TRUCK_OK,WORK_TYPE,FRA_OVERDUE,COMMITTED,DEFECT_NOTIFICATION,PLANNER_NOTE'];
+  let n = 0;
+  for (const k of callKeys()) {
+    const c = buildCall(k, ctx);
+    for (const [key, title] of BD_SECTIONS) for (const u of c[key]) {
+      n++;
+      const ov = u.override || {};
+      lines.push([anchorDate, k, title, u.id, u.locoType || '', u.status || '', formatStationDisplay(u.canonPresent), u.hoursAtPresent, u.train || '', u.train ? formatStationDisplay(u.canonDest) : '', arrivalText(u), key === 'vicinity' && u.callKm != null ? u.callKm : '', u.targetShop || '', humanActionLabel(u.action), DAY_SHORT_LABELS[u.dayBucket] || '', key === 'vicinity' ? Boolean(u.shopTruckEligible) : '', humanCategoryLabel(u.repairCategory), Boolean(u.isFraOverdue), Boolean(ov.confirmedAddressed), u.notification || '', ov.plannerNote || ''].map(csvEscape).join(','));
+    }
+  }
+  lines.push(csvEscape(`# Trail-Only Shop Breakdown | ${anchorDate} | ${callKeys().length} shop calls | ${n} unit row(s)`));
+  return lines.join('\n');
+}
