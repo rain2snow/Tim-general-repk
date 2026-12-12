@@ -2,7 +2,7 @@
  * M4 TriageAllocator: situation tiers T1..T6, planner action, pit-slot allocation per shop, day bucket,
  * 9-bucket ETA window, outbound miss-fallback and linepoint shop-truck eligibility.
  */
-import { SHOP_CODES, SHOP_SET, EXCEPTION_ACTIONS, WINTER_RANK, STANDARD_RANK, LEGACY_NETWORK, NON_SHOP_OVERRIDES, ETA_OVERRIDE_OFFSET, isValidEtaOverride } from './constants.js';
+import { SHOP_CODES, SHOP_SET, EXCEPTION_ACTIONS, WINTER_RANK, STANDARD_RANK, LEGACY_NETWORK, NON_SHOP_OVERRIDES, ETA_OVERRIDE_OFFSET, isValidEtaOverride, isValidPoolOverride } from './constants.js';
 import { nearestShopFor } from './nearestShop.js';
 import { DefectClassifier } from './classify.js';
 
@@ -104,7 +104,8 @@ export const TriageAllocator = {
       const base = isValidEtaOverride(ov.etaWindowOverride) ? Object.assign({}, unit, { etaOffsetDays: ETA_OVERRIDE_OFFSET[ov.etaWindowOverride], etaOverride: ov.etaWindowOverride, etaOffsetDaysReport: unit.etaOffsetDays }) : unit;
       const cls = DefectClassifier.classify(base, ov), tier = this.classifyTier(base, cls);
       const isProtectedRoute = ['LD', 'DH', 'LH', 'SS'].includes(base.status) || /\bRTE\s+TO\b/i.test(cls.combinedText);
-      const isHeavyPool = cls.repairCategory === 'HEAVY_SHOP_BAY' || cls.repairCategory === 'SCHEDULED_INSPECTION';
+      const poolOv = isValidPoolOverride(ov.poolOverride) ? ov.poolOverride : null;   // rebuild: planner-set Service Pit / Heavy Bay
+      const isHeavyPool = poolOv ? poolOv === 'HEAVY' : (cls.repairCategory === 'HEAVY_SHOP_BAY' || cls.repairCategory === 'SCHEDULED_INSPECTION');
       let windowStatus = 'STATIONARY';
       if (base.train !== null && base.etaOffsetDays !== null) windowStatus = base.etaOffsetDays < 0 ? 'STALE_ETA' : (base.etaOffsetDays <= 3 ? 'ACTIVE_0_3D' : 'EXTENDED_72H_PLUS');
       let targetShop = null, candidateAction = null, finalAction = null, competesForSlot = false, isStationaryCapture = false;
@@ -160,6 +161,7 @@ export const TriageAllocator = {
         isPresentYardCapture: false, outboundMissFallback: null, dayBucket: 'DAY_0', etaWindowKey: 'DAY_0', lrcPool: 'SEC_A', poolKey: 'SEC_A'
       });
       if (shopBasis) record.shopBasis = shopBasis;
+      if (poolOv) record.poolOverride = poolOv;
       if (competesForSlot && targetShop && SHOP_SET.has(targetShop)) {
         const sc = shopConfigs[targetShop];
         if (record.needsSapLongText) record.action = 'VERIFY_SAP_LONG_TEXT_HOLD';

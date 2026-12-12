@@ -88,6 +88,19 @@ await page.waitForTimeout(200);
 const etaRow = await page.textContent('#triageTableBody tr[data-unit-id="CN2244"]');
 check(/✎ Tomorrow/.test(etaRow) && /Edited/.test(etaRow), 'the triage row shows the manual ETA window');
 
+// manual plan override: a service-track unit planned for the heavy bay
+await page.evaluate(() => { const r = document.querySelector('#triageTableBody tr[data-unit-id="CN2944"]'); window.scrollTo(0, r.getBoundingClientRect().top + window.scrollY - 300); });
+await page.click('#triageTableBody tr[data-unit-id="CN2944"]');
+await page.waitForSelector('#inspectorDrawer.open');
+await page.selectOption('#ovPool', 'HEAVY');
+await page.waitForTimeout(150);
+check(/Section B \(Heavy Bay\)/.test(await page.textContent('#inspectorDrawer')), 'the Inspector shows the unit in the Heavy Bay plan');
+await shot('network-plan-override.png');
+await page.click('#closeInspectorBtn');
+await page.waitForTimeout(200);
+const poolRow = await page.textContent('#triageTableBody tr[data-unit-id="CN2944"]');
+check(/Heavy Bay ✎/.test(poolRow) && /Stage in Heavy Bay|Heavy Bay/.test(poolRow), `the triage row shows the planner-set Heavy Bay slot (${poolRow.replace(/\s+/g, ' ').slice(0, 160)})`);
+
 // WCT + KIR in one LRC email
 await page.click('button[data-view="lrc"]');
 const tabs = await page.$$eval('#lrcShopTabs button', (b) => b.map((x) => x.getAttribute('data-lrc-shop')));

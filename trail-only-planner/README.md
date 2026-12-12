@@ -209,3 +209,10 @@ the JSON bundle and the config hash). `TriageAllocator.allocate` replaces the un
 day in the triage filters, slot allocation, LRC day sections, Shop Calls and the lock summary. 4d+ Watch takes the
 unit out of the slots even when it is at the shop. The arrival badge shows "✎ <day>" with the report ETA under it, and
 LRC / CSV text says "(set by planner; report ETA …)". Reset to Auto clears it.
+
+## Manual plan override (Service Pit / Heavy Bay)
+
+The Unit Inspector's **Manual Plan Override (Pit / Bay)** (rebuild network only) sets `poolOverride` (`SERVICE` or
+`HEAVY`) on the unit override. `allocate` uses it instead of the defect category for `isHeavyPool`, so the unit takes
+that slot pool, gets the matching stage action (Stage on Service Track / Stage in Heavy Bay) and lands in LRC Section A
+or B. The triage slot reads "(Heavy Bay ✎)". It is shared, kept in the bundle and logged as kind `PLAN`.

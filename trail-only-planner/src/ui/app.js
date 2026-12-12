@@ -232,6 +232,8 @@ function wireEvents() {
   document.getElementById('ovHoldIntercept').addEventListener('change', e => updateSelectedOverride(o => { delete o.manualShopOverride; o.holdInYardIntercept = e.target.checked; }));
   document.getElementById('ovManualShop').addEventListener('change', e => updateSelectedOverride(o => { o.manualShopOverride = e.target.value || undefined; if (e.target.value) o.holdInYardIntercept = false; }));
   let nt = null;
+  const poolSel = document.getElementById('ovPool');
+  if (poolSel) poolSel.addEventListener('change', e => updateSelectedOverride(o => { o.poolOverride = e.target.value || undefined; }));
   const etaSel = document.getElementById('ovEtaWindow');
   if (etaSel) etaSel.addEventListener('change', e => updateSelectedOverride(o => { o.etaWindowOverride = e.target.value || undefined; }));
   document.getElementById('ovPlannerNote').addEventListener('input', e => { const v = e.target.value; if (nt) clearTimeout(nt); nt = setTimeout(() => { nt = null; updateSelectedOverride(o => { o.plannerNote = v; }); }, 150); });

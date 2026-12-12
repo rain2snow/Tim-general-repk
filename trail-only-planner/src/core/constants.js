@@ -122,3 +122,7 @@ export const POOL_BADGE_LABELS = { SEC_A: 'Sec A', SEC_B: 'Sec B', SEC_C: 'Sec C
 export const ETA_OVERRIDE_KEYS = ['DAY_0', 'DAY_1', 'DAY_2', 'DAY_3', 'EXT_4P'];
 export const ETA_OVERRIDE_OFFSET = { DAY_0: 0, DAY_1: 1, DAY_2: 2, DAY_3: 3, EXT_4P: 4 };
 export const isValidEtaOverride = (v) => ETA_OVERRIDE_KEYS.includes(v);
+
+/** Rebuild: the planner can put a unit in the Service Pit or Heavy Bay plan by hand (Inspector). */
+export const POOL_OVERRIDE_LABELS = { SERVICE: 'Service Pit', HEAVY: 'Heavy Bay' };
+export const isValidPoolOverride = (v) => Object.prototype.hasOwnProperty.call(POOL_OVERRIDE_LABELS, v);

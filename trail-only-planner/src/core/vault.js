@@ -2,7 +2,7 @@
  * M5 StateVault: the portable PlanStateBundle (.json), its FNV-1a #ConfigHash, validation of imported
  * bundles (incl. a previous shift's plan for the audit) and the audit stamps on every export.
  */
-import { SHOP_CODES, SHOP_SET, FACTORY_SHOPS, DAY_BUCKET_KEYS, LRC_POOL_KEYS, EMAIL_SCOPE_DAY_TOKEN, EMAIL_SCOPE_SEC_TOKEN, isValidShopOverride, isValidEtaOverride } from './constants.js';
+import { SHOP_CODES, SHOP_SET, FACTORY_SHOPS, DAY_BUCKET_KEYS, LRC_POOL_KEYS, EMAIL_SCOPE_DAY_TOKEN, EMAIL_SCOPE_SEC_TOKEN, isValidShopOverride, isValidEtaOverride, isValidPoolOverride } from './constants.js';
 import { Canonicalizer } from './canonicalize.js';
 
 export const StateVault = {
@@ -28,6 +28,7 @@ export const StateVault = {
       if (ov.manualShopOverride && isValidShopOverride(ov.manualShopOverride)) e.manualShopOverride = ov.manualShopOverride;
       else if (ov.holdInYardIntercept === true) e.holdInYardIntercept = true;
       if (isValidEtaOverride(ov.etaWindowOverride)) e.etaWindowOverride = ov.etaWindowOverride;
+      if (isValidPoolOverride(ov.poolOverride)) e.poolOverride = ov.poolOverride;
       if (typeof ov.plannerNote === 'string' && ov.plannerNote.trim() !== '') e.plannerNote = ov.plannerNote.trim();
       if (Object.keys(e).length > 0) cleaned[id] = e;
     }
@@ -82,7 +83,8 @@ export const StateVault = {
       if (!ov || typeof ov !== 'object' || Array.isArray(ov)) throw new Error('Invalid UnitOverride for ' + id);
       if (ov.manualShopOverride !== undefined && ov.manualShopOverride !== '' && !isValidShopOverride(ov.manualShopOverride)) throw new Error(`Invalid manualShopOverride "${ov.manualShopOverride}".`);
       if (ov.etaWindowOverride !== undefined && ov.etaWindowOverride !== '' && !isValidEtaOverride(ov.etaWindowOverride)) throw new Error(`Invalid etaWindowOverride "${ov.etaWindowOverride}".`);
-      validatedOverrides[id.toUpperCase()] = { confirmedAddressed: Boolean(ov.confirmedAddressed), verifiedQuickFix: Boolean(ov.verifiedQuickFix), holdInYardIntercept: Boolean(ov.holdInYardIntercept), manualShopOverride: ov.manualShopOverride || undefined, etaWindowOverride: ov.etaWindowOverride || undefined, plannerNote: typeof ov.plannerNote === 'string' ? ov.plannerNote : undefined };
+      if (ov.poolOverride !== undefined && ov.poolOverride !== '' && !isValidPoolOverride(ov.poolOverride)) throw new Error(`Invalid poolOverride "${ov.poolOverride}".`);
+      validatedOverrides[id.toUpperCase()] = { confirmedAddressed: Boolean(ov.confirmedAddressed), verifiedQuickFix: Boolean(ov.verifiedQuickFix), holdInYardIntercept: Boolean(ov.holdInYardIntercept), manualShopOverride: ov.manualShopOverride || undefined, etaWindowOverride: ov.etaWindowOverride || undefined, poolOverride: ov.poolOverride || undefined, plannerNote: typeof ov.plannerNote === 'string' ? ov.plannerNote : undefined };
     }
     return { anchorDate: parsed.anchorDate, winterPriorityActive: parsed.winterPriorityActive, shopConfigs: validatedShops, unitOverrides: this.cleanOverrides(validatedOverrides) };
   },
