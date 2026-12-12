@@ -29,7 +29,10 @@ const flush = () => page.evaluate(() => window.trailPlanner.flushNow()).then(() 
 await page.goto('file://' + path.join(root, 'dist/index.html'));
 await page.waitForFunction(() => document.getElementById('kpiTotalUnits').textContent === '112');
 
-check(await page.isVisible('#callsView'), 'the app opens on Shop Calls');
+check(await page.isVisible('#callsView'), 'the app opens on Shop Breakdown');
+check(/^0\. Shop Breakdown/.test(await page.textContent('.view-tab[data-view="calls"]')), 'the tab is named Shop Breakdown');
+const firstRow = await page.textContent('#callsView tbody tr');
+check(/^CN\d+\s*[A-Z]{2,3}/.test(firstRow.trim()) && /Now: /.test(firstRow), `each row shows the status and the current location (${firstRow.trim().slice(0, 60)})`);
 check((await page.textContent('#shopCallProgress')) === '0/10', 'ten calls to make (WCT + KIR together)');
 check((await page.textContent('.call-title')).startsWith('SYM'), 'starts with the first shop');
 const heads = await page.$$eval('.call-section-head strong', (h) => h.map((x) => x.textContent));

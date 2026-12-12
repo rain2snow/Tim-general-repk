@@ -103,7 +103,7 @@ locomotive committed on the outgoing report is scored against the new one (`src/
 
 ## What the rebuild adds: shop calls, lock and next-day check
 
-The app opens on **0. Shop Calls**, the orchestrator's daily routine with motive power and the shops:
+The app opens on **0. Shop Breakdown** (formerly Shop Calls; each row shows the unit's status, e.g. LD, and its current location), the orchestrator's daily routine with motive power and the shops:
 
 1. Load today's report. Yesterday's locked commitments are checked against it automatically.
 2. **Call each shop** (WCT + KIR are one call). Each call lists what is **at the shop now**, what is

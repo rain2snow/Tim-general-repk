@@ -18,14 +18,14 @@ export const callsToday = () => appState.shopCalls[appState.anchorDate] || { dat
 function row(u, kind) {
   const ic = Boolean(u.override && u.override.confirmedAddressed);
   const where = u.train
-    ? `<div><span class="mono">${escapeHtml(u.train)}</span> → <strong>${escapeHtml(formatStationDisplay(u.canonDest))}</strong></div><div class="muted" style="font-size:11.5px;">from ${escapeHtml(formatStationDisplay(u.canonPresent))}</div>`
-    : `<div><strong>${escapeHtml(formatStationDisplay(u.canonPresent))}</strong> <span class="muted">(${u.hoursAtPresent}h)</span></div>`;
+    ? `<div class="call-now">Now: <strong>${escapeHtml(formatStationDisplay(u.canonPresent))}</strong> <span class="muted">(${u.hoursAtPresent}h)</span></div><div style="font-size:12px;"><span class="mono">${escapeHtml(u.train)}</span> → ${escapeHtml(formatStationDisplay(u.canonDest))}</div>`
+    : `<div class="call-now">Now: <strong>${escapeHtml(formatStationDisplay(u.canonPresent))}</strong> <span class="muted">(${u.hoursAtPresent}h)</span></div><div class="muted" style="font-size:11.5px;">No train</div>`;
   const km = kind === 'vicinity' ? `<div class="muted" style="font-size:11.5px;">${u.callKm !== null && u.callKm !== undefined ? `~${u.callKm} km to ${escapeHtml(u.targetShop)}` : escapeHtml(u.targetShop)}${u.shopBasis ? ' · ≈ nearest' : ''}</div>` : '';
   const truck = kind === 'vicinity' ? (u.shopTruckEligible ? '<span class="badge badge-green">Shop truck OK</span>' : '<span class="badge">Needs the shop</span>') : '';
   const slot = u.slotRank !== null && u.slotRank !== undefined ? `<div class="muted" style="font-size:11px;">${u.slotAllocated ? 'Slot' : 'Rank'} #${u.slotRank} · ${escapeHtml(DAY_SHORT_LABELS[u.dayBucket] || '')}</div>` : '';
   const flags = [u.isFraOverdue ? '<span class="badge badge-red">FRA overdue</span>' : '', u.isNonFraOverdue ? '<span class="badge badge-amber">Insp. overdue</span>' : '', u.isLvvrDefect ? '<span class="badge">LVVR</span>' : '', truck].filter(Boolean).join(' ');
   const note = u.override && u.override.plannerNote ? `<div style="font-size:11.5px;margin-top:3px;color:var(--blue-ink);font-weight:600;">Note: ${escapeHtml(u.override.plannerNote)}</div>` : '';
-  return `<tr data-unit-id="${escapeHtml(u.id)}" class="${ic ? 'call-committed' : ''}"><td class="mono"><strong>${escapeHtml(u.id)}</strong><div class="muted">${escapeHtml(u.locoType)} · ${escapeHtml(u.targetShop || '')}</div></td>`
+  return `<tr data-unit-id="${escapeHtml(u.id)}" class="${ic ? 'call-committed' : ''}"><td class="mono"><strong>${escapeHtml(u.id)}</strong> <span class="badge call-status ${['LD', 'DM', 'DIT'].includes(u.status) ? 'badge-red' : (['DH', 'LH', 'SS'].includes(u.status) ? 'badge-amber' : '')}" title="Status">${escapeHtml(u.status || '—')}</span><div class="muted">${escapeHtml(u.locoType)} · ${escapeHtml(u.targetShop || '')}</div></td>`
     + `<td>${where}${km}</td><td>${kind === 'inbound' ? formatArrivalBadge(u) : `<span class="badge">${escapeHtml(shortTierLabel(u.tier))}</span>`}</td>`
     + `<td><span class="badge ${actionBadgeClass(u.action)}">${escapeHtml(humanActionLabel(u.action))}</span>${slot}</td>`
     + `<td style="font-size:12px;">${escapeHtml(humanCategoryLabel(u.repairCategory))}<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:3px;">${flags}</div></td>`
@@ -36,7 +36,7 @@ function row(u, kind) {
 
 function section(title, sub, units, kind, empty) {
   const n = units.filter((u) => u.override && u.override.confirmedAddressed).length;
-  const head = `<tr><th>Unit</th><th>Where</th><th>${kind === 'inbound' ? 'Arrival' : 'Situation'}</th><th>Plan</th><th>Work</th><th class="num">Trail-only</th><th>Defect / notes</th><th></th></tr>`;
+  const head = `<tr><th>Unit · Status</th><th>Current location</th><th>${kind === 'inbound' ? 'Arrival' : 'Situation'}</th><th>Plan</th><th>Work</th><th class="num">Trail-only</th><th>Defect / notes</th><th></th></tr>`;
   return `<div class="call-section"><div class="call-section-head"><strong>${title} (${units.length})</strong><span class="muted">${sub}</span>${n ? `<span class="badge badge-green">${n} committed</span>` : ''}</div>`
     + (units.length ? `<div class="table-wrap"><table class="data-table call-table"><thead>${head}</thead><tbody>${units.map((u) => row(u, kind)).join('')}</tbody></table></div>` : `<div class="muted call-empty">${empty}</div>`) + '</div>';
 }
