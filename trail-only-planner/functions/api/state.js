@@ -9,13 +9,13 @@
 // PATCH { by, ops, entries } applies the ops (src/core/shared.js), bumps rev, logs the entries -> { rev, state }.
 // KV has no compare-and-swap: two PATCHes at the same instant can lose one op. Ops are per key (one unit,
 // one shop), so the window is small. The login middleware runs first.
-import { applyOps, emptyShared, opError } from '../../src/core/shared.js';
+import { applyOps, emptyShared, opError, LOG_KINDS } from '../../src/core/shared.js';
 
 const KEY = 'state';
 const MAX_BODY = 1024 * 1024;
 const MAX_ENTRIES = 1000, MAX_TEXT = 500;
 const META_MAX = 1024;
-const KINDS = new Set(['COMMIT', 'UNCOMMIT', 'QUICKFIX', 'QUICKFIX_UNDO', 'HOLD', 'HOLD_UNDO', 'SHOP', 'NOTE', 'CAPACITY', 'SETTING', 'REPORT', 'AUDIT', 'RESET']);
+const KINDS = new Set(LOG_KINDS);
 const json = (body, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body),
   { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 

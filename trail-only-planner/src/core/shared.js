@@ -215,3 +215,7 @@ export function mergeLogs(a, b, max = 5000) {
   out.sort(byTime);
   return out.length > max ? out.slice(out.length - max) : out;
 }
+
+/** Every kind of accountability log entry; api/state rejects any other. Add a new kind here when a describe function makes one. */
+export const LOG_KINDS = ['COMMIT', 'UNCOMMIT', 'QUICKFIX', 'QUICKFIX_UNDO', 'HOLD', 'HOLD_UNDO', 'SHOP', 'NOTE', 'CAPACITY', 'SETTING', 'REPORT', 'AUDIT', 'RESET',
+  'CHECK', 'CHECK_CLOSED', 'CHECK_AT_SHOP', 'CHECK_IN_TRANSIT', 'CHECK_MISSED', 'CALL', 'CALL_UNDO', 'LOCK'];

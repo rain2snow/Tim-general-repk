@@ -85,6 +85,17 @@ await sync(ann);
 check((await ann.inputValue('#capacityTableBody input[data-shop="SYM"][data-num="carryoverOccupied"]')) === '1', 'pit carryover changes are shared');
 check((await ann.textContent('#configHashBadge')) === (await bo.textContent('#configHashBadge')), 'both planners have the same config hash');
 
+// a shop call and the lock sync too (their log kinds must be accepted by api/state)
+await ann.click('.view-tab[data-view="calls"]');
+await ann.click('#callDoneBtn');
+await ann.click('[data-call-key="SEND"]');
+await ann.click('#callLockBtn');
+await sync(ann);
+check(/^Shared with everyone · synced/.test(await ann.textContent('#syncBadge')), `a shop call and the lock sync (${await ann.textContent('#syncBadge')})`);
+await sync(bo);
+await bo.click('.view-tab[data-view="calls"]');
+check(/✓/.test(await bo.textContent('.call-step[data-call-key="SYM"]')) && /Locked/.test(await bo.textContent('.call-step[data-call-key="SEND"]')), 'the other planner sees the call and the lock');
+
 await ann.click('.view-tab[data-view="accountability"]');
 const log = await ann.$$eval('#accLogBody tr', (trs) => trs.map((t) => t.textContent));
 check(log.some((r) => /Bo/.test(r) && /Note on CN2821/.test(r)) && log.some((r) => /Ann/.test(r) && /Committed to address CN2323/.test(r)) && log.some((r) => /Bo/.test(r) && /SYM: service carryover 0 → 1/.test(r)), 'the shared log has both planners\' changes');

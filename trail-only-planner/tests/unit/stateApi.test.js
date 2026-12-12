@@ -42,6 +42,10 @@ describe('api/state', () => {
     const e = env();
     expect((await call(stateApi, e, 'PATCH', { ops: [{ coll: 'shops', key: 'FAKE', value: {} }] })).status).toBe(400);
     expect((await call(stateApi, e, 'PATCH', { ops: [], entries: [{ kind: 'HACK', text: 'x' }] })).status).toBe(400);
+    // shop calls, the lock and the next-day check log their own kinds: a sync with them must go through
+    for (const kind of ['CALL', 'CALL_UNDO', 'LOCK', 'CHECK', 'CHECK_CLOSED', 'CHECK_AT_SHOP', 'CHECK_IN_TRANSIT', 'CHECK_MISSED']) {
+      expect((await call(stateApi, env(), 'PATCH', { by: 'Ann', ops: [], entries: [{ unit: null, kind, text: 'x' }] })).status).toBe(200);
+    }
     expect((await call(stateApi, e, 'PATCH', 'not json')).status).toBe(400);
     expect((await call(stateApi, e, 'DELETE')).status).toBe(405);
     expect(e.TRAIL_KV.writes).toBe(0);
