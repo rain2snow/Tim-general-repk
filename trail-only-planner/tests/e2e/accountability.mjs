@@ -93,7 +93,7 @@ check(/CN2323.*Cleared from report/.test(cleared), 'a committed unit off the nex
 // Compare 2 Reports is filled in with the previous report (A) and today's (B)
 await page.click('.view-tab[data-view="compare"]');
 check((await page.textContent('#compareFileLabelA')).includes('Dec 02') && (await page.textContent('#compareFileLabelB')).includes('Dec 03'), 'compare defaults to the previous report vs today');
-check(await page.isVisible('#compareAutoPill') && (await page.textContent('#compareChangesCount')) === '7' && /Unique Locos, New Notes2/.test(await page.textContent('#compareSummaryStrip')), 'the default comparison is shown and counted');
+check(await page.isVisible('#compareAutoPill') && (await page.textContent('#compareChangesCount')) === '5' && /Newly Generated \(Units\)\+1New to the report · 2 new note\(s\)Closed \(Units\)-4Cleared off the report · 5 closed note\(s\)/.test(await page.textContent('#compareSummaryStrip')), `the default comparison is shown and counted (${await page.textContent('#compareChangesCount')} | ${await page.textContent('#compareSummaryStrip')})`);
 await page.click('#swapCompareFilesBtn');
 check(!(await page.isVisible('#compareAutoPill')) && await page.isVisible('#compareDefaultBtn') && (await page.textContent('#compareFileLabelA')).includes('Dec 03'), 'picking files by hand replaces the default');
 await page.click('#compareDefaultBtn');

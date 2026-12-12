@@ -1,4 +1,5 @@
 /** View 5: compare two LMS reports note by note (newly generated / closed / persistent). */
+import { LEGACY_NETWORK } from '../core/constants.js';
 import { appState } from './state.js';
 import { IngestEngine } from '../core/ingest.js';
 import { NoteDiffEngine } from '../core/noteDiff.js';
@@ -68,11 +69,18 @@ export function renderCompareView() {
   document.getElementById('exportCompareCsvBtn').disabled = !hasBoth;
   const stripEl = document.getElementById('compareSummaryStrip');
   if (!hasBoth) { document.getElementById('compareChangesCount').textContent = '0'; stripEl.style.display = 'none'; document.getElementById('compareTableBody').innerHTML = ''; document.getElementById('compareEmptyState').style.display = 'block'; return; }
-  const d = appState.noteDiffResult; document.getElementById('compareChangesCount').textContent = String(d.newCount + d.closedCount);
+  const d = appState.noteDiffResult; document.getElementById('compareChangesCount').textContent = String(LEGACY_NETWORK ? d.newCount + d.closedCount : d.newUnitsCount + d.clearedUnitsCount);
   stripEl.style.display = 'grid';
-  stripEl.innerHTML = `<div class="audit-stat-box"><span class="audit-stat-label">Newly Generated</span><span class="audit-stat-val" style="color:var(--amber-ink);">+${d.newCount}</span></div><div class="audit-stat-box"><span class="audit-stat-label">Closed Notes</span><span class="audit-stat-val" style="color:var(--green-ink);">-${d.closedCount}</span></div><div class="audit-stat-box"><span class="audit-stat-label">Persistent / Open</span><span class="audit-stat-val">${d.persistentCount}</span></div><div class="audit-stat-box"><span class="audit-stat-label">Net Delta</span><span class="audit-stat-val">${d.netDelta > 0 ? '+' : ''}${d.netDelta}</span></div>`
-    // added by the rebuild: unique locomotives (one loco can have several notes)
-    + `<div class="audit-stat-box rb-loco-stat"><span class="audit-stat-label">Unique Locos, New Notes</span><span class="audit-stat-val" style="color:var(--amber-ink);">${d.newLocoCount}</span><span class="muted" style="font-size:11px;">${d.newUnitsCount} new to the report</span></div>`
-    + `<div class="audit-stat-box rb-loco-stat"><span class="audit-stat-label">Unique Locos, Closed Notes</span><span class="audit-stat-val" style="color:var(--green-ink);">${d.closedLocoCount}</span><span class="muted" style="font-size:11px;">${d.clearedUnitsCount} cleared off the report</span></div>`;
+  if (LEGACY_NETWORK) {
+  stripEl.innerHTML = `<div class="audit-stat-box"><span class="audit-stat-label">Newly Generated</span><span class="audit-stat-val" style="color:var(--amber-ink);">+${d.newCount}</span></div><div class="audit-stat-box"><span class="audit-stat-label">Closed Notes</span><span class="audit-stat-val" style="color:var(--green-ink);">-${d.closedCount}</span></div><div class="audit-stat-box"><span class="audit-stat-label">Persistent / Open</span><span class="audit-stat-val">${d.persistentCount}</span></div><div class="audit-stat-box"><span class="audit-stat-label">Net Delta</span><span class="audit-stat-val">${d.netDelta > 0 ? '+' : ''}${d.netDelta}</span></div>`;
+  } else {
+    // rebuild: the cards count locomotives (a loco can carry several notes); the note counts sit underneath
+    const both = d.unitsBCount - d.newUnitsCount, unitDelta = d.newUnitsCount - d.clearedUnitsCount;
+    const box = (label, val, color, sub) => `<div class="audit-stat-box"><span class="audit-stat-label">${label}</span><span class="audit-stat-val"${color ? ` style="color:${color};"` : ''}>${val}</span><span class="muted" style="font-size:11px;">${sub}</span></div>`;
+    stripEl.innerHTML = box('Newly Generated (Units)', `+${d.newUnitsCount}`, 'var(--amber-ink)', `New to the report · ${d.newCount} new note(s)`)
+      + box('Closed (Units)', `-${d.clearedUnitsCount}`, 'var(--green-ink)', `Cleared off the report · ${d.closedCount} closed note(s)`)
+      + box('Still on Both Reports', String(both), '', `${d.persistentCount} open note(s)`)
+      + box('Net Delta (Units)', `${unitDelta > 0 ? '+' : ''}${unitDelta}`, '', `Notes: ${d.netDelta > 0 ? '+' : ''}${d.netDelta}`);
+  }
   renderCompareTableRows(d);
 }

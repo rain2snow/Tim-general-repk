@@ -232,3 +232,10 @@ characters) on each item, and `scoreCommitments` carries them onto each result a
 `defect`, so they stay visible after the unit closes. Checks saved before this take the train from that day's lock and
 the defect from today's report. The planner track record now sits under the check table. The CSV gains
 TRAIN_WHEN_COMMITTED, LOCATION_WHEN_COMMITTED and DEFECT_NOTIFICATION.
+
+## Compare 2 Reports: unit counts
+
+In the rebuild network (not legacy) the Compare strip counts locomotives, with the note counts underneath:
+**Newly Generated (Units)** = units new to the report, **Closed (Units)** = units cleared off the report, **Still on
+Both Reports**, and **Net Delta (Units)**. The two "Unique Locos" cards are gone, and the tab count is new + cleared
+units. The table still lists each note. Legacy mode keeps the original note-count strip.
