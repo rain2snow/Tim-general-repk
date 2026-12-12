@@ -26,6 +26,8 @@ export function snapshotCommitments({ units, commitments, anchorDate, fileName }
     const c = commitments && commitments.get ? commitments.get(u.id) : null;
     const it = { id: u.id, by: c ? c.by : null, at: c ? c.at : null, targetShop: u.targetShop || null, action: u.action || null, note: (u.override && u.override.plannerNote) || '' };
     if (u.train) it.train = u.train;
+    if (u.canonPresent) it.where = u.canonPresent;   // where it was when committed
+    if (u.notification) it.defect = String(u.notification).slice(0, DEFECT_MAX);
     return it;
   }).sort((a, b) => (a.id < b.id ? -1 : 1));
   return items.length ? { fromDate: anchorDate, fromFile: fileName, items } : null;
@@ -40,6 +42,9 @@ export function scoreCommitments(snap, { units, shopConfigs, anchorDate, fileNam
     const r = { id: it.id, by: it.by, at: it.at, targetShop: it.targetShop, action: it.action, outcome };
     if (u) { r.location = u.canonPresent || null; r.train = u.train || null; r.hours = u.trailOnlyHours; }
     if (it.note) r.note = it.note;
+    if (it.train) r.commitTrain = it.train;   // the train it was on when committed
+    if (it.where) r.commitWhere = it.where;
+    if (it.defect) r.defect = it.defect;
     return r;
   });
   const rec = { fromDate: snap.fromDate, toDate: anchorDate, fromFile: snap.fromFile, toFile: fileName, by: by || 'unknown', at, results };
@@ -135,11 +140,13 @@ export function describeCheck(v) {
   return out;
 }
 
+const DEFECT_MAX = 300;
+
 /** CSV of one or more checks (newest first). */
 export function buildCommitCheckCsvString(list, stamp) {
-  const lines = ['CHECK_DATE,COMMITTED_ON,UNIT_ID,COMMITTED_BY,COMMITTED_AT,TARGET_SHOP,PLAN_ACTION,OUTCOME,LOCATION_ON_CHECK,TRAIN_ON_CHECK,TRAIL_ONLY_HOURS,PLANNER_NOTE'];
+  const lines = ['CHECK_DATE,COMMITTED_ON,UNIT_ID,COMMITTED_BY,COMMITTED_AT,TARGET_SHOP,PLAN_ACTION,OUTCOME,TRAIN_WHEN_COMMITTED,LOCATION_WHEN_COMMITTED,LOCATION_ON_CHECK,TRAIN_ON_CHECK,TRAIL_ONLY_HOURS,DEFECT_NOTIFICATION,PLANNER_NOTE'];
   for (const c of list) for (const r of c.results) {
-    lines.push([c.toDate, c.fromDate, r.id, r.by || '', r.at || '', r.targetShop || '', r.action ? humanActionLabel(r.action) : '', CHECK_LABELS[r.outcome], r.location ? formatStationDisplay(r.location) : (r.outcome === 'CLOSED' ? 'Off the report' : ''), r.train || '', r.hours ?? '', r.note || ''].map(csvEscape).join(','));
+    lines.push([c.toDate, c.fromDate, r.id, r.by || '', r.at || '', r.targetShop || '', r.action ? humanActionLabel(r.action) : '', CHECK_LABELS[r.outcome], r.commitTrain || '', r.commitWhere ? formatStationDisplay(r.commitWhere) : '', r.location ? formatStationDisplay(r.location) : (r.outcome === 'CLOSED' ? 'Off the report' : ''), r.train || '', r.hours ?? '', r.defect || '', r.note || ''].map(csvEscape).join(','));
   }
   const all = countOutcomes(list.flatMap((c) => c.results));
   lines.push(csvEscape(`# Next-Day Commitment Check | ${list.length} check(s) | ${all.total} commitment(s): ${all.CLOSED} closed, ${all.AT_SHOP} at shop, ${all.MISSED} missed, ${all.IN_TRANSIT} train not arrived (${all.closeRate}% closed) | ${stamp}`));

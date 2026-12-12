@@ -223,3 +223,12 @@ A KPI card after Shift Compliance (rebuild network only) counts defect notes old
 over X × 24, `isOldNote` in `core/filters.js`), with the FRA-overdue count beside it. X defaults to 30 and is edited in
 the card's days box; it is kept per browser (`trail-planner.old-note-days.v1`), not shared. Clicking the card filters
 the workbench (`activeKpiFilter: 'OLD_NOTES'`).
+
+## Audit: train when committed and defect
+
+The next-day check table (6. Audit) shows **Train When Committed** (and where the unit was) and **Defect / Notes** (the
+LMS defect notification plus the shift note). `snapshotCommitments` keeps `train`, `where` and `defect` (≤ 300
+characters) on each item, and `scoreCommitments` carries them onto each result as `commitTrain`, `commitWhere` and
+`defect`, so they stay visible after the unit closes. Checks saved before this take the train from that day's lock and
+the defect from today's report. The planner track record now sits under the check table. The CSV gains
+TRAIN_WHEN_COMMITTED, LOCATION_WHEN_COMMITTED and DEFECT_NOTIFICATION.

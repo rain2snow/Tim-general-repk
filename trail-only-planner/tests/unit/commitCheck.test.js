@@ -76,7 +76,9 @@ describe('next-day commitment check', () => {
   it('exports a CSV row per scored commitment', () => {
     const lines = buildCommitCheckCsvString([rec], 'stamp').split('\n');
     expect(lines[0]).toMatch(/^CHECK_DATE,COMMITTED_ON,UNIT_ID,COMMITTED_BY/);
-    expect(lines[1]).toMatch(/^2026-12-03,2026-12-02,CN2323,Ann,2026-12-02T08:00:00Z,[A-Z]*,.*,Closed,Off the report,,,$/);
+    expect(lines[1]).toMatch(/^2026-12-03,2026-12-02,CN2323,Ann,2026-12-02T08:00:00Z,[A-Z]*,.*,Closed,Q14651-01,MESSITER BC,Off the report,,,TRAIL - TRUCK HUNTING ABOVE 40 MPH MORE,$/);
+    // the train and place when committed and the defect are kept on the check, so the audit can show them after the unit closes
+    expect(rec.results.find((r) => r.id === 'CN2323')).toMatchObject({ commitTrain: 'Q14651-01', commitWhere: expect.any(String), defect: expect.stringMatching(/TRUCK HUNTING/) });
     expect(lines).toHaveLength(5);
     expect(lines.at(-1)).toMatch(/1 closed, 1 at shop, 1 missed, 0 train not arrived \(33% closed\) \| stamp/);
   });

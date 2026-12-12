@@ -93,6 +93,10 @@ await page.waitForFunction(() => document.getElementById('activeDatasetLabel').t
 await flush();
 await page.click('.view-tab[data-view="accountability"]');
 const rows = await page.$$eval('#accCheckBody tr', (trs) => trs.map((t) => t.textContent));
+const cells = await page.$$eval('#accCheckBody tr', (trs) => trs.map((t) => [...t.children].map((c) => c.textContent.trim())));
+const accHeads = await page.$$eval('#accCheckTable thead th', (h) => h.map((x) => x.textContent));
+const tIdx = accHeads.indexOf('Train When Committed'), dIdx = accHeads.indexOf('Defect / Notes');
+check(tIdx > 0 && dIdx > 0 && cells.every((c) => c[dIdx] && c[dIdx] !== '—') && cells.some((c) => /^[A-Z]\d{5}-\d{2}/.test(c[tIdx])), `the audit shows the train when committed and the defect (${cells.map((c) => c[tIdx]).join(' | ')})`);
 check(rows.length === 3 && /^CN3066.*Missed/.test(rows[0]) && /^CN2949.*Train not arrived yet/.test(rows[1]) && /^CN2821.*Closed/.test(rows[2]), `the locked list is checked; a late train is not missed (${rows.length})`);
 const strip = await page.textContent('#accCheckStrip');
 check(/Train Not Arrived1/.test(strip) && /Missed1/.test(strip) && /Closed Rate50%/.test(strip) && /Compliance50%/.test(strip), 'rates leave the late train out');

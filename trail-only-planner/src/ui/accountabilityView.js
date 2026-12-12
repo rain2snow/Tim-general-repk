@@ -111,7 +111,9 @@ function renderCommitCheck(person) {
 
   const order = { MISSED: 0, IN_TRANSIT: 1, AT_SHOP: 2, CLOSED: 3 };
   results.sort((a, b) => String(b.check.toDate).localeCompare(String(a.check.toDate)) || (order[a.outcome] - order[b.outcome]) || (a.id < b.id ? -1 : 1));
-  const onReport = new Set(appState.plannedUnits.map((u) => u.id));
+  const onReport = new Set(appState.plannedUnits.map((u) => u.id)), unitById = new Map(appState.plannedUnits.map((u) => [u.id, u]));
+  // checks saved before the train / defect were kept: take the train from that day's lock, the defect from today's report
+  const lockedTrain = (r) => { const l = appState.shopCalls && appState.shopCalls[r.check.fromDate] && appState.shopCalls[r.check.fromDate].lock; const it = l && l.items ? l.items.find((i) => i.id === r.id) : null; return it && it.train ? it.train : null; };
   document.getElementById('accCheckBody').innerHTML = results.length ? results.map((r) => {
     const streak = r.outcome === 'MISSED' && r.check === latest ? missStreak(appState.commitmentChecks, r.id) : 0;
     const who = r.by ? `<strong>${escapeHtml(r.by)}</strong>${r.at ? `<div class="muted mono" style="font-size:11px;">${escapeHtml(shortWhen(r.at))}</div>` : ''}` : '<span class="muted">Not recorded</span>';
@@ -120,8 +122,8 @@ function renderCommitCheck(person) {
       : `<div><strong>${escapeHtml(formatStationDisplay(r.location))}</strong></div>${r.train ? `<div class="muted mono" style="font-size:11.5px;">${escapeHtml(r.train)}</div>` : ''}`;
     const link = onReport.has(r.id) ? ' data-unit-id="' + escapeHtml(r.id) + '"' : '';
     const when = one ? '' : `<div class="muted" style="font-size:11px;">${escapeHtml(dayLabel(r.check.toDate))}</div>`;
-    return `<tr${link} class="${r.outcome === 'MISSED' ? 'acc-missed' : ''}"><td class="mono"><strong>${escapeHtml(r.id)}</strong>${when}</td><td>${who}</td><td><span class="badge ${OUTCOME_BADGE[r.outcome]}">${escapeHtml(CHECK_LABELS[r.outcome])}</span>${streakChip(streak)}</td><td>${plan}</td><td>${where}</td><td class="defect-cell">${r.note ? escapeHtml(r.note) : '<span class="muted">—</span>'}</td></tr>`;
-  }).join('') : '<tr><td colspan="6" class="muted">No commitments by this planner in the selected check.</td></tr>';
+    return `<tr${link} class="${r.outcome === 'MISSED' ? 'acc-missed' : ''}"><td class="mono"><strong>${escapeHtml(r.id)}</strong>${when}</td><td>${who}</td><td><span class="badge ${OUTCOME_BADGE[r.outcome]}">${escapeHtml(CHECK_LABELS[r.outcome])}</span>${streakChip(streak)}</td><td>${plan}</td><td>${where}</td><td>${(() => { const t = r.commitTrain || lockedTrain(r); return t ? `<div class="mono"><strong>${escapeHtml(t)}</strong></div>${r.commitWhere ? `<div class="muted" style="font-size:11px;">at ${escapeHtml(formatStationDisplay(r.commitWhere))}</div>` : ''}` : (r.commitWhere ? `<span class="muted">No train · ${escapeHtml(formatStationDisplay(r.commitWhere))}</span>` : '<span class="muted">—</span>'); })()}</td><td class="defect-cell">${(() => { const d = r.defect || (unitById.get(r.id) || {}).notification; return d ? `<div>${escapeHtml(d)}</div>` : ''; })()}${r.note ? `<div style="font-size:11.5px;margin-top:3px;color:var(--blue-ink);font-weight:600;">Note: ${escapeHtml(r.note)}</div>` : ''}${!r.defect && !(unitById.get(r.id) || {}).notification && !r.note ? '<span class="muted">—</span>' : ''}</td></tr>`;
+  }).join('') : '<tr><td colspan="7" class="muted">No commitments by this planner in the selected check.</td></tr>';
 
   document.getElementById('accTrackBody').innerHTML = trackRecord(list).map((p) => `<tr><td><strong>${escapeHtml(p.by)}</strong></td><td class="num">${p.total}</td><td class="num">${p.CLOSED}</td><td class="num">${p.AT_SHOP}</td><td class="num">${p.IN_TRANSIT}</td><td class="num" style="${p.MISSED ? 'color:var(--red-ink);font-weight:700;' : ''}">${p.MISSED}</td><td class="num"><strong>${p.closeRate}%</strong></td></tr>`).join('');
 }
