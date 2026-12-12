@@ -1,4 +1,5 @@
 /** KPI cards, the 10-shop pit availability strip and the capacity / carryover matrix. */
+import { isOldNote } from '../core/filters.js';
 import { appState } from './state.js';
 import { SHOP_CODES } from '../core/constants.js';
 import { escapeHtml } from '../core/format.js';
@@ -35,6 +36,8 @@ export function renderKpis() {
     cs.className = 'badge ' + (ar.escaped > 0 ? 'badge-amber' : 'badge-green'); cs.textContent = `Closed:${ar.closed} · Staged:${ar.staged} · Esc:${ar.escaped}`;
     cf.textContent = ar.escaped > 0 ? `Click to inspect ${ar.escaped} escaped unit(s)` : `100% compliant vs ${appState.previousPlan.anchorDate}`;
   } else { cv.textContent = '—'; cv.className = 'kpi-value'; cs.className = 'badge badge-green'; cs.textContent = 'No Prev Plan'; cf.textContent = 'Load Previous Plan (.json) to Audit'; }
+  const on = document.getElementById('kpiOldNotes');
+  if (on) { const old = u.filter(x => isOldNote(x, appState.oldNoteDays)); on.textContent = String(old.length); document.getElementById('kpiOldNotesSub').textContent = `${old.filter(x => x.isFraOverdue).length} FRA overdue`; const di = document.getElementById('kpiOldDays'); if (document.activeElement !== di) di.value = String(appState.oldNoteDays); }
   document.querySelectorAll('.kpi-card').forEach(c => c.classList.toggle('active', c.getAttribute('data-kpi') === appState.activeKpiFilter));
 }
 export function renderStepper(c, f, v) { return `<div class="stepper"><button type="button" data-step="-1" data-shop="${c}" data-field="${f}">−</button><input type="number" min="0" max="999" value="${v}" data-shop="${c}" data-num="${f}"><button type="button" data-step="1" data-shop="${c}" data-field="${f}">+</button></div>`; }

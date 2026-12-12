@@ -30,6 +30,7 @@ export function filterUnitsWithState(units, st) {
     if (st.activeKpiFilter === 'TRUNCATION_HOLD' && !u.needsSapLongText) return false;
     if (st.activeKpiFilter === 'SLOT_DEFERRED' && u.action !== 'DEFER_EXCEEDS_SLOT_CAP') return false;
     if (st.activeKpiFilter === 'COMPLIANCE' && (!esc || !esc.has(u.id))) return false;
+    if (st.activeKpiFilter === 'OLD_NOTES' && !isOldNote(u, st.oldNoteDays)) return false;
     for (const fk of MULTI_FILTER_KEYS) if (!matchesMultiFilterSet(u, fk, st[fk])) return false;
     if (q && ![u.id, u.train || '', u.canonPresent || '', u.rawPresent || '', u.canonDest || '', u.rawDest || '', u.notification, u.comments, u.rawShop || '', u.targetShop || ''].join(' ').toUpperCase().includes(q)) return false;
     return true;
@@ -52,4 +53,11 @@ export function getFilteredCompareRecords(st, diff) {
     if (status === 'PERSISTENT' && r.diffStatus !== 'PERSISTENT') return false;
     return !q || [r.id, r.notification, r.comments, r.currLocation || '', r.prevLocation || '', r.train || '', r.shop || ''].join(' ').toUpperCase().includes(q);
   });
+}
+
+/** Rebuild: the defect notification is older than `days` (trail-only hours count from the notification). Default 30 days. */
+export const OLD_NOTE_DAYS_DEFAULT = 30;
+export function isOldNote(u, days) {
+  const d = Number.isFinite(days) && days > 0 ? days : OLD_NOTE_DAYS_DEFAULT;
+  return Number(u.trailOnlyHours) > d * 24;
 }

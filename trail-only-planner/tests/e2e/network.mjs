@@ -101,6 +101,23 @@ await page.waitForTimeout(200);
 const poolRow = await page.textContent('#triageTableBody tr[data-unit-id="CN2944"]');
 check(/Heavy Bay ✎/.test(poolRow) && /Stage in Heavy Bay|Heavy Bay/.test(poolRow), `the triage row shows the planner-set Heavy Bay slot (${poolRow.replace(/\s+/g, ' ').slice(0, 160)})`);
 
+// Old Defect Notes card: notes older than 30 days by default, the planner can change the days
+await page.evaluate(() => window.scrollTo(0, 0));
+const old30 = Number(await page.textContent('#kpiOldNotes'));
+check(old30 > 0 && (await page.inputValue('#kpiOldDays')) === '30', `the Old Defect Notes card counts notes older than 30 days (${old30})`);
+await page.click('#kpiOldNotesCard .kpi-label');
+const rows30 = await page.$$eval('#triageTableBody tr[data-unit-id]', (r) => r.length);
+check(rows30 === old30, `clicking it filters the workbench (${rows30})`);
+await page.fill('#kpiOldDays', '90');
+await page.press('#kpiOldDays', 'Enter');
+await page.dispatchEvent('#kpiOldDays', 'change');
+await page.waitForTimeout(150);
+const old90 = Number(await page.textContent('#kpiOldNotes'));
+const rows90 = await page.$$eval('#triageTableBody tr[data-unit-id]', (r) => r.length);
+check(old90 < old30 && rows90 === old90 && await page.$eval('#kpiOldNotesCard', (c) => c.classList.contains('active')), `changing the days to 90 updates the count and the filter (${old90})`);
+await shot('network-old-notes.png');
+await page.click('#kpiOldNotesCard .kpi-label');
+
 // WCT + KIR in one LRC email
 await page.click('button[data-view="lrc"]');
 const tabs = await page.$$eval('#lrcShopTabs button', (b) => b.map((x) => x.getAttribute('data-lrc-shop')));

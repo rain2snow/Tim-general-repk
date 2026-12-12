@@ -21,5 +21,6 @@ export const appState = {
   log: [], commitments: new Map(), accountabilityPerson: 'ALL', accountabilityLogQuery: '',
   commitmentChecks: {}, pendingCommitSnapshot: null, accountabilityCheck: 'LATEST',
   previousReport: null, compareManual: false,
+  oldNoteDays: (() => { try { const v = Number(localStorage.getItem('trail-planner.old-note-days.v1')); return Number.isInteger(v) && v > 0 ? v : 30; } catch { return 30; } })(),   // rebuild: Old Defect Notes card, per browser
   shopCalls: {}, callKey: null,   // rebuild: shop calls per report date and the call on screen   // the report replaced by a later day's one; Compare defaults to it vs today's
 };

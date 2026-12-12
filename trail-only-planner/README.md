@@ -216,3 +216,10 @@ The Unit Inspector's **Manual Plan Override (Pit / Bay)** (rebuild network only)
 `HEAVY`) on the unit override. `allocate` uses it instead of the defect category for `isHeavyPool`, so the unit takes
 that slot pool, gets the matching stage action (Stage on Service Track / Stage in Heavy Bay) and lands in LRC Section A
 or B. The triage slot reads "(Heavy Bay ✎)". It is shared, kept in the bundle and logged as kind `PLAN`.
+
+## Old Defect Notes card
+
+A KPI card after Shift Compliance (rebuild network only) counts defect notes older than X days (trail-only hours
+over X × 24, `isOldNote` in `core/filters.js`), with the FRA-overdue count beside it. X defaults to 30 and is edited in
+the card's days box; it is kept per browser (`trail-planner.old-note-days.v1`), not shared. Clicking the card filters
+the workbench (`activeKpiFilter: 'OLD_NOTES'`).

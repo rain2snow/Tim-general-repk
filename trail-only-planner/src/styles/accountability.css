@@ -53,3 +53,7 @@ tr.acc-missed td { background: var(--red-bg); }
 .call-lock-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 0; }
 .call-email { border: 1px solid var(--border); padding: 14px; background: #fff; }
 .link-btn { font: inherit; background: none; border: none; padding: 0; color: var(--blue-ink); text-decoration: underline; cursor: pointer; }
+
+/* Old Defect Notes card: the days box */
+.kpi-days { display: flex; align-items: center; gap: 4px; cursor: default; }
+.kpi-days input { width: 56px; padding: 1px 4px; font: inherit; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
