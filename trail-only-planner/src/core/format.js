@@ -7,7 +7,7 @@ export function actionBadgeClass(a) {
   if (a === 'FLAG_FRA_COMPLIANCE_INTERCEPT') return 'badge-red';
   if (['DEFER_EXCEEDS_SLOT_CAP', 'VERIFY_SAP_LONG_TEXT_HOLD', 'PROTECTED_ROUTE_HOLD', 'DEFER_CAPABILITY_MISMATCH', 'INTERCEPT_BEFORE_DEPARTURE'].includes(a)) return 'badge-amber';
   if (['SHOP_NOW_IN_YARD', 'STAGE_SERVICE_TRACK', 'STAGE_SHOP_BAY', 'REALIGN_SHOP_TAG_AND_STAGE', 'AUTO_TAG_AND_STAGE', 'RETARGET_TO_DEST_SHOP'].includes(a)) return 'badge-green';
-  return a === 'METRO_MOBILE_OR_TRANSFER' ? 'badge-blue' : '';
+  return (a === 'METRO_MOBILE_OR_TRANSFER' || a === 'REFER_TO_MOTIVE_POWER') ? 'badge-blue' : '';
 }
 export function shortTierLabel(t) {
   return ({ T1_AT_SHOP_STATIONARY: 'T1 · Shop Yard', T2_AT_SHOP_OUTBOUND: 'T2 · Shop Outbound', T3A_INBOUND_SHOP_MATCHED: 'T3A · Inbound Match', T3B_INBOUND_SHOP_MISMATCH: 'T3B · Tag Mismatch', T3C_INBOUND_SHOP_UNTAGGED: 'T3C · Inbound Free', T4A_INBOUND_METRO_TAGGED: 'T4A · Metro Tagged', T4B_INBOUND_METRO_UNTAGGED: 'T4B · Metro Free', T4C_AT_METRO_STATIONARY: 'T4C · Metro Yard', T5_ON_TRAIN_NON_SHOP: 'T5 · Road Cycle', T6_YARD_STATIONARY_NON_SHOP: 'T6 · Non-Shop Yard' })[t] || t;

@@ -52,6 +52,28 @@ await page.waitForTimeout(200);
 await page.evaluate(() => { const r = document.querySelector('#triageTableBody tr[data-unit-id="CN8852"]'); window.scrollTo(0, r.getBoundingClientRect().top + window.scrollY - 300); });
 await shot('network-triage.png');
 
+// manual shop override: Motive Power and not assigned
+await page.click('#triageTableBody tr[data-unit-id="CN3043"]');
+await page.waitForSelector('#inspectorDrawer.open');
+const opts = await page.$$eval('#ovManualShop option', (o) => o.map((x) => x.value));
+check(opts.includes('MP') && opts.includes('NONE'), 'the manual shop override offers Motive Power and not assigned');
+await page.selectOption('#ovManualShop', 'MP');
+await page.waitForTimeout(150);
+check(/Motive Power \(NOC-MP-DESK\)/.test(await page.textContent('#inspectorDrawer')), 'the Inspector shows the unit handed to Motive Power');
+await shot('network-mp.png');
+await page.click('#closeInspectorBtn');
+await page.waitForTimeout(200);
+const mpRow = await page.textContent('#triageTableBody tr[data-unit-id="CN3043"]');
+check(/MP/.test(mpRow) && /Motive Power to Handle/.test(mpRow), 'the triage row shows MP and the action');
+await page.click('#triageTableBody tr[data-unit-id="CN8852"]');
+await page.waitForSelector('#inspectorDrawer.open');
+await page.selectOption('#ovManualShop', 'NONE');
+await page.waitForTimeout(150);
+await page.click('#closeInspectorBtn');
+await page.waitForTimeout(200);
+const noneRow = await page.textContent('#triageTableBody tr[data-unit-id="CN8852"]');
+check(/Not assigned/.test(noneRow) && !/≈ nearest/.test(noneRow), 'not assigned clears the shop, nearest included');
+
 // WCT + KIR in one LRC email
 await page.click('button[data-view="lrc"]');
 const tabs = await page.$$eval('#lrcShopTabs button', (b) => b.map((x) => x.getAttribute('data-lrc-shop')));

@@ -37,3 +37,26 @@ describe('network additions', () => {
     expect(lrcScopeShops('SYM')).toEqual(['SYM']);
   });
 });
+
+describe('manual shop override: not assigned and Motive Power', () => {
+  const p = plan(baseState({ unitOverrides: { CN8852: { manualShopOverride: 'NONE' }, CN3066: { manualShopOverride: 'MP', confirmedAddressed: true } } }));
+  it('not assigned leaves the unit with no shop and no nearest mapping', () => {
+    expect(p.byId.get('CN8852')).toMatchObject({ targetShop: null, action: 'PLANNER_NOT_ASSIGNED', slotAllocated: false });
+    expect(p.byId.get('CN8852').shopBasis).toBeUndefined();
+  });
+  it('Motive Power takes the unit off the shop plan and onto the NOC / MP exceptions', async () => {
+    const { buildLrcEligibleIndex } = await import('../../src/core/lrcHtml.js');
+    expect(p.byId.get('CN3066')).toMatchObject({ targetShop: null, action: 'REFER_TO_MOTIVE_POWER', slotAllocated: false });
+    expect(buildLrcEligibleIndex(p.units, true).unassigned.map((u) => u.id)).toContain('CN3066');
+  });
+  it('both are valid in a bundle and in shared ops, and logged in words', async () => {
+    const { StateVault } = await import('../../src/core/vault.js');
+    const { opError, describeOverride } = await import('../../src/core/shared.js');
+    const st = baseState({ unitOverrides: { CN3066: { manualShopOverride: 'MP' } } });
+    expect(StateVault.validateAndParseBundle(JSON.stringify(StateVault.exportBundle(st))).unitOverrides.CN3066.manualShopOverride).toBe('MP');
+    expect(opError({ coll: 'overrides', key: 'CN1', value: { manualShopOverride: 'NONE' } })).toBe('');
+    expect(opError({ coll: 'overrides', key: 'CN1', value: { manualShopOverride: 'XYZ' } })).toMatch(/Invalid/);
+    expect(describeOverride('CN1', {}, { manualShopOverride: 'MP' })[0].text).toBe('Handed CN1 to Motive Power');
+    expect(describeOverride('CN1', {}, { manualShopOverride: 'NONE' })[0].text).toBe('Set CN1 to not assigned (no shop)');
+  });
+});

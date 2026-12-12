@@ -2,7 +2,7 @@
  * M5 StateVault: the portable PlanStateBundle (.json), its FNV-1a #ConfigHash, validation of imported
  * bundles (incl. a previous shift's plan for the audit) and the audit stamps on every export.
  */
-import { SHOP_CODES, SHOP_SET, FACTORY_SHOPS, DAY_BUCKET_KEYS, LRC_POOL_KEYS, EMAIL_SCOPE_DAY_TOKEN, EMAIL_SCOPE_SEC_TOKEN } from './constants.js';
+import { SHOP_CODES, SHOP_SET, FACTORY_SHOPS, DAY_BUCKET_KEYS, LRC_POOL_KEYS, EMAIL_SCOPE_DAY_TOKEN, EMAIL_SCOPE_SEC_TOKEN, isValidShopOverride } from './constants.js';
 import { Canonicalizer } from './canonicalize.js';
 
 export const StateVault = {
@@ -25,7 +25,7 @@ export const StateVault = {
       const e = {};
       if (ov.confirmedAddressed === true) e.confirmedAddressed = true;
       if (ov.verifiedQuickFix === true) e.verifiedQuickFix = true;
-      if (ov.manualShopOverride && SHOP_SET.has(ov.manualShopOverride)) e.manualShopOverride = ov.manualShopOverride;
+      if (ov.manualShopOverride && isValidShopOverride(ov.manualShopOverride)) e.manualShopOverride = ov.manualShopOverride;
       else if (ov.holdInYardIntercept === true) e.holdInYardIntercept = true;
       if (typeof ov.plannerNote === 'string' && ov.plannerNote.trim() !== '') e.plannerNote = ov.plannerNote.trim();
       if (Object.keys(e).length > 0) cleaned[id] = e;
@@ -79,7 +79,7 @@ export const StateVault = {
     const validatedOverrides = {};
     for (const [id, ov] of Object.entries(parsed.unitOverrides || {})) {
       if (!ov || typeof ov !== 'object' || Array.isArray(ov)) throw new Error('Invalid UnitOverride for ' + id);
-      if (ov.manualShopOverride !== undefined && ov.manualShopOverride !== '' && !SHOP_SET.has(ov.manualShopOverride)) throw new Error(`Invalid manualShopOverride "${ov.manualShopOverride}".`);
+      if (ov.manualShopOverride !== undefined && ov.manualShopOverride !== '' && !isValidShopOverride(ov.manualShopOverride)) throw new Error(`Invalid manualShopOverride "${ov.manualShopOverride}".`);
       validatedOverrides[id.toUpperCase()] = { confirmedAddressed: Boolean(ov.confirmedAddressed), verifiedQuickFix: Boolean(ov.verifiedQuickFix), holdInYardIntercept: Boolean(ov.holdInYardIntercept), manualShopOverride: ov.manualShopOverride || undefined, plannerNote: typeof ov.plannerNote === 'string' ? ov.plannerNote : undefined };
     }
     return { anchorDate: parsed.anchorDate, winterPriorityActive: parsed.winterPriorityActive, shopConfigs: validatedShops, unitOverrides: this.cleanOverrides(validatedOverrides) };

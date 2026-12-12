@@ -93,6 +93,9 @@ locomotive committed on the outgoing report is scored against the new one (`src/
   a rough point for its state / province, then the LMS subregion's shop. The mapping takes no pit slot and
   does not change the action. Exception units that were on the NOC tab now go to that shop's email.
   (`src/core/nearestShop.js`; `scripts/build-station-geo.mjs` regenerates `src/core/stationGeo.js`.)
+* **Manual shop override** also offers **MP — Motive Power handles it** (no shop; action "Motive Power to
+  Handle", listed on the NOC / MP exceptions email and under Motive Power in the lock summary) and **Not
+  assigned — no shop** (no shop, no nearest mapping, action "Not Assigned (Planner)").
 * **WCT + KIR** share one LRC tab and email ("WoodcrestLRC + Kirk_Yard_Service_pit"): both shop blocks, both
   mailboxes in Copy "To:", and the CSV export covers both (`LRC_GROUPS` in `constants.js`).
 * The parity e2e sets `globalThis.__TRAIL_LEGACY_NETWORK__` to compare against the original 10-shop planner;

@@ -150,14 +150,18 @@ export function buildCommitmentEmailHtml(lock, { units, shopConfigs, anchorDate,
     body += '</table>';
   }
   const other = items.filter((i) => !i.targetShop);
-  if (other.length) body += `<h4 style="margin:16px 0 6px;font-size:13px;">No shop (${other.length})</h4><p style="font-size:12px;">${other.map((i) => escapeHtml(i.id)).join(', ')}</p>`;
+  const mp = other.filter((i) => i.action === 'REFER_TO_MOTIVE_POWER'), none = other.filter((i) => i.action !== 'REFER_TO_MOTIVE_POWER');
+  if (mp.length) body += `<h4 style="margin:16px 0 6px;font-size:13px;">Motive Power (${mp.length}) <span style="font-weight:normal;color:#52565B;font-size:11.5px;">To: NOC-MP-DESK</span></h4><table style="width:100%;border-collapse:collapse;"><tr><th style="${TH}">Unit</th><th style="${TH}">Where now</th><th style="${TH}">Work</th><th style="${TH}">Note</th><th style="${TH}">Committed by</th></tr>${mp.map((it) => { const u = byId.get(it.id); return `<tr><td style="${TD}font-family:Consolas,monospace;"><strong>${escapeHtml(it.id)}</strong></td><td style="${TD}">${escapeHtml(whereText(u))}</td><td style="${TD}">${escapeHtml(u ? humanCategoryLabel(u.repairCategory) : '—')}</td><td style="${TD}">${escapeHtml(it.note || '')}</td><td style="${TD}">${escapeHtml(it.by || 'Not recorded')}</td></tr>`; }).join('')}</table>`;
+  if (none.length) body += `<h4 style="margin:16px 0 6px;font-size:13px;">Not assigned to a shop (${none.length})</h4><p style="font-size:12px;">${none.map((i) => escapeHtml(i.id)).join(', ')}</p>`;
   return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:12px;color:#202124;">${head}${body}</div>`;
 }
 
 /** Mailboxes of every shop with a locked commitment. */
 export function lockMailboxes(lock, shopConfigs) {
   const set = new Set((lock && lock.items ? lock.items : []).map((i) => i.targetShop).filter(Boolean));
-  return SHOP_CODES.filter((c) => set.has(c)).map((c) => shopConfigs[c].lrcMailbox).join('; ');
+  const mbs = SHOP_CODES.filter((c) => set.has(c)).map((c) => shopConfigs[c].lrcMailbox);
+  if ((lock && lock.items ? lock.items : []).some((i) => i.action === 'REFER_TO_MOTIVE_POWER')) mbs.push('NOC-MP-DESK');
+  return mbs.join('; ');
 }
 
 /** CSV of a lock. */

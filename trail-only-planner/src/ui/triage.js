@@ -71,6 +71,8 @@ export function renderTriageExplorer() {
     let sc = u.targetShop ? `<span class="badge badge-dark">${u.targetShop}</span>` : `<span class="muted">—</span>`;
     if (u.rawShop && u.targetShop && u.rawShop !== u.targetShop) sc += ` <span class="muted" style="font-size:11px;">← was ${escapeHtml(u.rawShop)}</span>`;
     else if (!u.rawShop && u.targetShop && u.tier.startsWith('T3C')) sc += ` <span class="badge badge-blue">Auto-Tagged</span>`;
+    if (u.override && u.override.manualShopOverride === 'MP') sc = `<span class="badge badge-blue">MP</span>`;
+    else if (u.override && u.override.manualShopOverride === 'NONE') sc = `<span class="badge">Not assigned</span>`;
     if (u.shopBasis) sc += ` <span class="badge" title="${escapeHtml(describeShopBasis(u.shopBasis))}">≈ nearest</span>`;
     if (u.unmappedShopWarning) sc += ` <span class="badge badge-amber">Unknown:${escapeHtml(u.rawShop)}</span>`;
     if (u.override && (u.override.manualShopOverride || u.override.holdInYardIntercept || u.override.verifiedQuickFix || u.override.plannerNote)) sc += ` <span class="badge badge-blue">Edited</span>`;

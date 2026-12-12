@@ -2,7 +2,7 @@
  * M4 TriageAllocator: situation tiers T1..T6, planner action, pit-slot allocation per shop, day bucket,
  * 9-bucket ETA window, outbound miss-fallback and linepoint shop-truck eligibility.
  */
-import { SHOP_CODES, SHOP_SET, EXCEPTION_ACTIONS, WINTER_RANK, STANDARD_RANK, LEGACY_NETWORK } from './constants.js';
+import { SHOP_CODES, SHOP_SET, EXCEPTION_ACTIONS, WINTER_RANK, STANDARD_RANK, LEGACY_NETWORK, NON_SHOP_OVERRIDES } from './constants.js';
 import { nearestShopFor } from './nearestShop.js';
 import { DefectClassifier } from './classify.js';
 
@@ -106,7 +106,11 @@ export const TriageAllocator = {
       if (base.train !== null && base.etaOffsetDays !== null) windowStatus = base.etaOffsetDays < 0 ? 'STALE_ETA' : (base.etaOffsetDays <= 3 ? 'ACTIVE_0_3D' : 'EXTENDED_72H_PLUS');
       let targetShop = null, candidateAction = null, finalAction = null, competesForSlot = false, isStationaryCapture = false;
       const manualShop = ov.manualShopOverride && SHOP_SET.has(ov.manualShopOverride) ? ov.manualShopOverride : null;
-      if (manualShop) {
+      const nonShop = NON_SHOP_OVERRIDES.includes(ov.manualShopOverride) ? ov.manualShopOverride : null;
+      if (nonShop) {
+        // rebuild: the planner took the unit off the shop plan (not assigned) or handed it to Motive Power
+        targetShop = null; finalAction = nonShop === 'MP' ? 'REFER_TO_MOTIVE_POWER' : 'PLANNER_NOT_ASSIGNED';
+      } else if (manualShop) {
         targetShop = manualShop; candidateAction = isHeavyPool ? 'STAGE_SHOP_BAY' : 'STAGE_SERVICE_TRACK';
         isStationaryCapture = isPhysicallyAtShop(base, manualShop, shopConfigs); competesForSlot = true;
       } else {
@@ -142,7 +146,7 @@ export const TriageAllocator = {
       }
       // rebuild: a unit left with no shop is mapped to the closest repair location (no slot is taken)
       let shopBasis = null;
-      if (!targetShop && !LEGACY_NETWORK && state.nearestShopFallback !== false) { const n = nearestShopFor(base); if (n) { targetShop = n.shop; shopBasis = n; } }
+      if (!targetShop && !nonShop && !LEGACY_NETWORK && state.nearestShopFallback !== false) { const n = nearestShopFor(base); if (n) { targetShop = n.shop; shopBasis = n; } }
       const resolvedAction = finalAction || candidateAction;
       const activeMetroHub = (tier === 'T4A_INBOUND_METRO_TAGGED' || tier === 'T4B_INBOUND_METRO_UNTAGGED') ? base.destMetroHub : (tier === 'T4C_AT_METRO_STATIONARY' ? base.presMetroHub : null);
       const transferNote = (activeMetroHub && targetShop === activeMetroHub.baseShop && resolvedAction !== 'PROTECTED_ROUTE_HOLD' && isHeavyPool && activeMetroHub.hasHeavyPit === false)
