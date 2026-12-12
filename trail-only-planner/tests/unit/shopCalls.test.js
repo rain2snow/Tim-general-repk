@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { callKeys, buildCall, lockCommitments, lockDrift, markCall, callsError, describeCalls, buildCommitmentEmailHtml, lockMailboxes, buildLockCsvString, trimCalls, lockSummary, buildCommitmentEml } from '../../src/core/shopCalls.js';
+import { callKeys, buildCall, lockCommitments, lockDrift, markCall, callsError, describeCalls, buildCommitmentEmailHtml, lockMailboxes, buildLockCsvString, trimCalls, lockSummary, buildCommitmentEml, arrivalRank } from '../../src/core/shopCalls.js';
 import { opError, describeOps, toShared, fromShared, emptyShared } from '../../src/core/shared.js';
 import { StateVault } from '../../src/core/vault.js';
 import { richHtmlDocument } from '../../src/core/exports.js';
@@ -17,7 +17,8 @@ describe('shop calls', () => {
     expect(c.inbound.map((u) => u.id)).toContain('CN2949');
     expect(c.inbound.every((u) => u.train)).toBe(true);
     expect(c.vicinity.length).toBe(5);
-    expect(c.vicinity[0].shopTruckEligible).toBe(true);
+    const ranks = c.vicinity.map(arrivalRank);
+    expect(ranks).toEqual([...ranks].sort((x, y) => x - y));   // by arrival: in a yard now, then by ETA
     expect(c.committed).toBe(2);
     const chi = buildCall('CHI', ctx);
     expect(new Set(chi.inbound.map((u) => u.targetShop))).toEqual(new Set(['WCT', 'KIR']));

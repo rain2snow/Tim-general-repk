@@ -26,7 +26,7 @@ function row(u, kind) {
   const flags = [u.isFraOverdue ? '<span class="badge badge-red">FRA overdue</span>' : '', u.isNonFraOverdue ? '<span class="badge badge-amber">Insp. overdue</span>' : '', u.isLvvrDefect ? '<span class="badge">LVVR</span>' : '', truck].filter(Boolean).join(' ');
   const note = u.override && u.override.plannerNote ? `<div style="font-size:11.5px;margin-top:3px;color:var(--blue-ink);font-weight:600;">Note: ${escapeHtml(u.override.plannerNote)}</div>` : '';
   return `<tr data-unit-id="${escapeHtml(u.id)}" class="${ic ? 'call-committed' : ''}"><td class="mono"><strong>${escapeHtml(u.id)}</strong> <span class="badge call-status ${['LD', 'DM', 'DIT'].includes(u.status) ? 'badge-red' : (['DH', 'LH', 'SS'].includes(u.status) ? 'badge-amber' : '')}" title="Status">${escapeHtml(u.status || '—')}</span><div class="muted">${escapeHtml(u.locoType)} · ${escapeHtml(u.targetShop || '')}</div></td>`
-    + `<td>${where}${km}</td><td>${kind === 'inbound' ? formatArrivalBadge(u) : `<span class="badge">${escapeHtml(shortTierLabel(u.tier))}</span>`}</td>`
+    + `<td>${where}${km}</td><td>${kind === 'inbound' || kind === 'vicinity' ? formatArrivalBadge(u) : `<span class="badge">${escapeHtml(shortTierLabel(u.tier))}</span>`}</td>`
     + `<td><span class="badge ${actionBadgeClass(u.action)}">${escapeHtml(humanActionLabel(u.action))}</span>${slot}</td>`
     + `<td style="font-size:12px;">${escapeHtml(humanCategoryLabel(u.repairCategory))}<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:3px;">${flags}</div></td>`
     + `<td class="num">${u.trailOnlyHours.toLocaleString()}h</td>`
@@ -36,7 +36,7 @@ function row(u, kind) {
 
 function section(title, sub, units, kind, empty) {
   const n = units.filter((u) => u.override && u.override.confirmedAddressed).length;
-  const head = `<tr><th>Unit · Status</th><th>Current location</th><th>${kind === 'inbound' ? 'Arrival' : 'Situation'}</th><th>Plan</th><th>Work</th><th class="num">Trail-only</th><th>Defect / notes</th><th></th></tr>`;
+  const head = `<tr><th>Unit · Status</th><th>Current location</th><th>${kind === 'inbound' || kind === 'vicinity' ? 'Arrival' : 'Situation'}</th><th>Plan</th><th>Work</th><th class="num">Trail-only</th><th>Defect / notes</th><th></th></tr>`;
   return `<div class="call-section"><div class="call-section-head"><strong>${title} (${units.length})</strong><span class="muted">${sub}</span>${n ? `<span class="badge badge-green">${n} committed</span>` : ''}</div>`
     + (units.length ? `<div class="table-wrap"><table class="data-table call-table"><thead>${head}</thead><tbody>${units.map((u) => row(u, kind)).join('')}</tbody></table></div>` : `<div class="muted call-empty">${empty}</div>`) + '</div>';
 }
@@ -62,7 +62,7 @@ function renderShop(key, rec, keys) {
     + `<button type="button" class="btn btn-sm btn-primary" id="callDoneBtn" data-call-done="${key}" data-call-next="${next}">${done ? 'Next' : 'Mark call done'} ▸ ${next === SEND ? 'Lock in &amp; send' : escapeHtml(next)}</button></div></div>`
     + section('At the shop now', 'In the shop yard or its metro yard: work them now or hold them', c.atShop, 'atShop', 'Nothing for this shop is sitting in its yard.')
     + section('Inbound by train', 'On a train to the shop or its metro hub, soonest first', c.inbound, 'inbound', 'No trains bringing units to this shop.')
-    + section('In the vicinity: shop truck candidates', 'Line point units closest to this shop, shop-truck work first, nearest first', c.vicinity, 'vicinity', 'No line point units near this shop.');
+    + section('In the vicinity: shop truck candidates', 'Line point units near this shop, by arrival: in a yard now first, then by train ETA', c.vicinity, 'vicinity', 'No line point units near this shop.');
 }
 
 function renderSend(rec, keys) {

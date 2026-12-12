@@ -59,9 +59,17 @@ export function buildCall(key, { units, shopConfigs, winterPriorityActive }) {
   }
   atShop.sort(cmp);
   inbound.sort((a, b) => ((a.etaOffsetDays ?? 99) - (b.etaOffsetDays ?? 99)) || cmp(a, b));
-  vicinity.sort((a, b) => ((b.shopTruckEligible ? 1 : 0) - (a.shopTruckEligible ? 1 : 0)) || ((a.callKm ?? 1e9) - (b.callKm ?? 1e9)) || cmp(a, b));
+  // by arrival: units sitting in a yard are there now (0), then trains by ETA, a train with no ETA last; then shop-truck work, then nearest
+  vicinity.sort((a, b) => (arrivalRank(a) - arrivalRank(b)) || ((b.shopTruckEligible ? 1 : 0) - (a.shopTruckEligible ? 1 : 0)) || ((a.callKm ?? 1e9) - (b.callKm ?? 1e9)) || cmp(a, b));
   const committed = mine.filter((u) => u.override && u.override.confirmedAddressed).length;
   return { key, shops, atShop, inbound, vicinity, committed, total: mine.length };
+}
+
+/** Sort key for arrival at the line point: in a yard now = 0 (and before today's trains), else the ETA day offset; no ETA last. */
+export function arrivalRank(u) {
+  if (!u.train) return -0.5;
+  const o = u.etaOffsetDays;
+  return o === null || o === undefined ? 1e6 : o;
 }
 
 /** Lock in the commitments in force: -> the `lock` part of a calls record, or null when there are none. */

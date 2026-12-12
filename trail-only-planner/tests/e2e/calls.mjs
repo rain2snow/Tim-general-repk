@@ -32,6 +32,8 @@ await page.waitForFunction(() => document.getElementById('kpiTotalUnits').textCo
 check(await page.isVisible('#callsView'), 'the app opens on Shop Breakdown');
 check(/^0\. Shop Breakdown/.test(await page.textContent('.view-tab[data-view="calls"]')), 'the tab is named Shop Breakdown');
 const firstRow = await page.textContent('#callsView tbody tr');
+const vic = await page.$$eval('.call-section', (secs) => { const v = secs[2]; return { head: [...v.querySelectorAll('thead th')].map((t) => t.textContent), rows: [...v.querySelectorAll('tbody tr')].map((r) => r.children[2].textContent.trim()) }; });
+check(vic.head[2] === 'Arrival' && vic.rows.length && vic.rows.every((t) => /Stationary|In Yard|Arrives|Tomorrow|In \+|Past ETA|\d{2}\/\d{2}\/\d{4}/.test(t)), `shop truck candidates show their arrival (${vic.rows.join(' | ').slice(0, 200)})`);
 check(/^CN\d+\s*[A-Z]{2,3}/.test(firstRow.trim()) && /Now: /.test(firstRow), `each row shows the status and the current location (${firstRow.trim().slice(0, 60)})`);
 check((await page.textContent('#shopCallProgress')) === '0/10', 'ten calls to make (WCT + KIR together)');
 check((await page.textContent('.call-title')).startsWith('SYM'), 'starts with the first shop');
