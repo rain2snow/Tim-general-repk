@@ -43,18 +43,33 @@ await shot('calls-sym.png');
 await page.click('#callDoneBtn');
 check((await page.textContent('.call-title')).startsWith('MAC') && (await page.textContent('#shopCallProgress')) === '1/10', 'marking the call done moves to the next shop');
 await page.click('[data-call-commit="CN2821"]');
+// hand one of MAC's nearby units to Motive Power from the Inspector
+const mpId = await page.$eval('#callsView tr[data-unit-id]:not(.call-committed)', (r) => r.getAttribute('data-unit-id'));
+await page.click(`#callsView tr[data-unit-id="${mpId}"] td:first-child`);
+await page.waitForSelector('#inspectorDrawer.open');
+await page.selectOption('#ovManualShop', 'MP');
+await page.waitForTimeout(150);
+await page.click('#closeInspectorBtn');
+await page.waitForTimeout(200);
 for (let i = 0; i < 9; i++) await page.click('#callDoneBtn');
 check((await page.textContent('#shopCallProgress')) === '10/10' && /Every shop is covered/.test(await page.textContent('#callsView')), 'every shop covered, then the lock step');
-check((await page.textContent('#callLockBtn')).includes('Lock in 3 commitment(s)'), 'the lock step counts the commitments');
+check((await page.textContent('#callLockBtn')).includes('Lock in 3 commitment(s) + 1 MP'), 'the lock step counts the commitments and Motive Power');
 await page.click('#callLockBtn');
 await flush();
 const email = await page.textContent('#callEmail');
-check(/3 locomotive\(s\)/.test(email) && /SYM — Winnipeg Symington \(2\)/.test(email) && /MAC — Toronto MacMillan \(1\)/.test(email) && /Locked in by Tim/.test(email) && !/Not recorded/.test(email), 'the summary email lists the locked units by shop');
-check((await page.textContent('#callCopyToBtn')).includes('SYM-LRC; MACLRC'), 'copy "To:" has the mailboxes of shops with commitments');
+check(/4 locomotive\(s\)/.test(email) && /SYM — Winnipeg Symington \(2: \d+ today, \d+ tomorrow/.test(email) && /MAC — Toronto MacMillan \(1: /.test(email) && !/Locked in by/.test(email) && !/Not recorded/.test(email), `the summary email lists the locked units by shop, no details row (${email.slice(0, 160)})`);
+check(/Planned today\d+Planned tomorrow\d+/.test(email) && new RegExp(`Motive Power \\(1\\).*${mpId}`).test(email), 'the email opens with today / tomorrow counts and lists Motive Power');
+check(/\d+ today · \d+ tomorrow.* · 1 Motive Power/.test(await page.textContent('#callLockSummary')), 'the lock bar shows the today / tomorrow summary');
+check((await page.textContent('#callCopyToBtn')).includes('SYM-LRC; MACLRC; NOC-MP-DESK'), 'copy "To:" has the mailboxes of shops with commitments and the MP desk');
+const [eml] = await Promise.all([page.waitForEvent('download'), page.click('#callEmlBtn')]);
+const emlText = await (await import('node:fs/promises')).readFile(await eml.path(), 'utf8');
+check(eml.suggestedFilename() === 'trail-only-commitments-2026-12-02.eml' && /^To: SYM-LRC; MACLRC; NOC-MP-DESK\r\n/.test(emlText) && /X-Unsent: 1/.test(emlText), 'the summary exports as an email file ready to send');
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#callCsvBtn')]);
 check(dl.suggestedFilename() === 'trail-only-locked-commitments-2026-12-02.csv', 'the locked list downloads as a CSV');
 await toTabs();
 await shot('calls-locked.png');
+await page.evaluate(() => { const h = [...document.querySelectorAll('#callEmail h4')].pop(); window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 500); });
+await shot('calls-locked-mp.png');
 
 // a commitment after the lock is flagged and not checked tomorrow unless re-locked
 await page.click('[data-call-key="THO"]');
@@ -64,7 +79,7 @@ check(/1 change\(s\) since the lock/.test(await page.textContent('.call-lock-bar
 await flush();
 await page.click('.view-tab[data-view="accountability"]');
 const log = await page.textContent('#accLogBody');
-check(/Locked in 3 commitment\(s\) for the Dec 2 report/.test(log) && /Shop call with CHI done/.test(log), 'the calls and the lock are in the log');
+check(/Locked in 3 commitment\(s\)/.test(log) && /Shop call with CHI done/.test(log), 'the calls and the lock are in the log');
 
 // next day: CN2821 closed, CN2949 still on its train (late), CN3066 left on a road train (missed)
 await page.setInputFiles('#reportFileInput', { name: 'Trail Only Preformatted Report-Dec 03 2026-0812.csv', mimeType: 'text/csv', buffer: Buffer.from(nextDayCsv()) });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { callKeys, buildCall, lockCommitments, lockDrift, markCall, callsError, describeCalls, buildCommitmentEmailHtml, lockMailboxes, buildLockCsvString, trimCalls } from '../../src/core/shopCalls.js';
+import { callKeys, buildCall, lockCommitments, lockDrift, markCall, callsError, describeCalls, buildCommitmentEmailHtml, lockMailboxes, buildLockCsvString, trimCalls, lockSummary, buildCommitmentEml } from '../../src/core/shopCalls.js';
 import { opError, describeOps, toShared, fromShared, emptyShared } from '../../src/core/shared.js';
 import { StateVault } from '../../src/core/vault.js';
 import { plan, baseState } from './helpers.js';
@@ -45,11 +45,32 @@ describe('shop calls', () => {
     expect(describeOps([{ coll: 'calls', key: '2026-12-02', value: full }], emptyShared())).toHaveLength(3);
     const shops = StateVault.cloneFactoryShops();
     const html = buildCommitmentEmailHtml(lock, { units: p.units, shopConfigs: shops, anchorDate: '2026-12-02', calls: full });
-    expect(html).toMatch(/SYM — Winnipeg Symington \(2\)/);
+    expect(html).toMatch(/SYM — Winnipeg Symington \(2: \d+ today, \d+ tomorrow/);
+    expect(html).toMatch(/Planned today.*Planned tomorrow.*Motive Power/s);
+    expect(html).not.toMatch(/Locked in by/);
     expect(html).toMatch(/CN3066.*pit 2.*Ann/s);
-    expect(html).toMatch(/not counted as missed/);
     expect(lockMailboxes(lock, shops)).toBe('SYM-LRC; MACLRC');
     expect(buildLockCsvString(lock, { units: p.units, anchorDate: '2026-12-02' }).split('\n')).toHaveLength(5);
+  });
+  it('puts Motive Power and the today / tomorrow counts in the summary, and exports it as an email', () => {
+    const st2 = baseState({ unitOverrides: { ...ov, CN5470: { manualShopOverride: 'MP', plannerNote: 'MP to swap' } } }), p2 = plan(st2);
+    const lock = lockCommitments({ units: p2.units, commitments, anchorDate: '2026-12-02', fileName: 'f.xlsx', by: 'Ann', at: '2026-12-02T15:00:00Z' });
+    expect(lock.mp).toEqual([{ id: 'CN5470', note: 'MP to swap' }]);
+    expect(callsError('2026-12-02', { date: '2026-12-02', shops: {}, lock })).toBe('');
+    const sum = lockSummary(lock, p2.units);
+    expect(sum.mp).toBe(1);
+    expect(sum.total).toBe(4);
+    expect(sum.today + sum.tomorrow + sum.later).toBe(3);
+    const shops = StateVault.cloneFactoryShops(), c = { units: p2.units, shopConfigs: shops, anchorDate: '2026-12-02' };
+    const html = buildCommitmentEmailHtml(lock, c);
+    expect(html).toMatch(/Motive Power \(1\).*CN5470.*MP to swap/s);
+    expect(lockMailboxes(lock, shops)).toBe('SYM-LRC; MACLRC; NOC-MP-DESK');
+    const eml = buildCommitmentEml(lock, c);
+    expect(eml).toMatch(/^To: SYM-LRC; MACLRC; NOC-MP-DESK\r\nSubject: Trail-Only Shop Commitments - .*1 MP\)\r\nX-Unsent: 1\r\n/);
+    const body = eml.split('\r\n\r\n')[1].replace(/\r\n/g, '');
+    expect(Buffer.from(body, 'base64').toString('utf8')).toBe(html);
+    expect(buildLockCsvString(lock, { units: p2.units, anchorDate: '2026-12-02' })).toMatch(/CN5470,MP,Motive Power to Handle/);
+    expect(lockCommitments({ units: plan(baseState({ unitOverrides: { CN5470: { manualShopOverride: 'MP' } } })).units, commitments: new Map(), anchorDate: '2026-12-02', by: 'Ann', at: 't' }).items).toEqual([]);
   });
   it('keeps the newest 30 days', () => {
     const many = {}; for (let d = 1; d <= 31; d++) many[`2026-10-${String(d).padStart(2, '0')}`] = { date: 'x', shops: {} };

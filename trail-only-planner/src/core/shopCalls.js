@@ -67,7 +67,10 @@ export function buildCall(key, { units, shopConfigs, winterPriorityActive }) {
 /** Lock in the commitments in force: -> the `lock` part of a calls record, or null when there are none. */
 export function lockCommitments({ units, commitments, anchorDate, fileName, by, at }) {
   const snap = snapshotCommitments({ units, commitments, anchorDate, fileName });
-  return snap ? { by: by || 'unknown', at, fileName, items: snap.items } : null;
+  // units handed to Motive Power go in the summary too, committed or not
+  const mp = (units || []).filter((u) => u.override && u.override.manualShopOverride === 'MP').map((u) => Object.assign({ id: u.id }, u.override.plannerNote ? { note: u.override.plannerNote } : {})).sort((a, b) => (a.id < b.id ? -1 : 1));
+  if (!snap && !mp.length) return null;
+  return Object.assign({ by: by || 'unknown', at, fileName, items: snap ? snap.items : [] }, mp.length ? { mp } : {});
 }
 
 /** Commitments changed since the lock: -> { added: [ids], removed: [ids] } */
@@ -102,6 +105,7 @@ export function callsError(key, v) {
     const l = v.lock;
     if (!l || typeof l !== 'object' || !Array.isArray(l.items) || l.items.length > MAX_ITEMS) return `A lock needs an items list (${MAX_ITEMS} at most).`;
     if (!l.items.every((i) => i && typeof i.id === 'string')) return 'Each locked commitment needs a unit id.';
+    if (l.mp !== undefined && (!Array.isArray(l.mp) || l.mp.length > MAX_ITEMS || !l.mp.every((i) => i && typeof i.id === 'string'))) return 'Motive Power units need a unit id each.';
   }
   return '';
 }
@@ -119,7 +123,7 @@ export function describeCalls(key, a, b) {
     if (was !== is) out.push({ unit: null, kind: is ? 'CALL' : 'CALL_UNDO', text: is ? `Shop call with ${k} done (${d} report)` : `Reopened the ${k} shop call (${d} report)` });
   }
   const la = x.lock, lb = y.lock;
-  if (lb && (!la || la.at !== lb.at)) out.push({ unit: null, kind: 'LOCK', text: `${la ? 'Re-locked' : 'Locked in'} ${lb.items.length} commitment(s) for the ${d} report and sent the summary` });
+  if (lb && (!la || la.at !== lb.at)) out.push({ unit: null, kind: 'LOCK', text: `${la ? 'Re-locked' : 'Locked in'} ${lb.items.length} commitment(s)${lb.mp && lb.mp.length ? ` and ${lb.mp.length} Motive Power unit(s)` : ''} for the ${d} report and sent the summary` });
   else if (la && !lb) out.push({ unit: null, kind: 'LOCK', text: `Unlocked the ${d} commitments` });
   return out;
 }
@@ -130,38 +134,70 @@ const TD = 'padding:6px 8px;border:1px solid #DADCE0;vertical-align:top;font-siz
 /** Where a unit is, for the summary: at a station, or on a train to a station with its ETA. */
 const whereText = (u) => (!u ? 'Off the report' : (u.train ? `${u.train} → ${formatStationDisplay(u.canonDest)} · ${formatEmailEtaText(u)}` : `At ${formatStationDisplay(u.canonPresent)} (${u.hoursAtPresent}h)`));
 
-/** The commitment summary email (Outlook-safe HTML): one block per call with each locked unit. */
+/** Units in the lock summary: committed shop units, and Motive Power units (handed to MP, committed or not). */
+function lockParts(lock, byId) {
+  const items = (lock && lock.items) || [];
+  const mpIds = new Set([...((lock && lock.mp) || []).map((i) => i.id), ...items.filter((i) => i.action === 'REFER_TO_MOTIVE_POWER').map((i) => i.id)]);
+  const mp = [...mpIds].sort().map((id) => Object.assign({ id }, items.find((i) => i.id === id) || {}, ((lock && lock.mp) || []).find((i) => i.id === id) || {}));
+  const shop = items.filter((i) => i.targetShop);
+  const none = items.filter((i) => !i.targetShop && !mpIds.has(i.id));
+  return { shop, mp, none, byId };
+}
+const dayOf = (u) => (!u ? 'OFF' : (u.dayBucket === 'DAY_0' ? 'TODAY' : (u.dayBucket === 'DAY_1' ? 'TOMORROW' : 'LATER')));
+const countDays = (list, byId) => { const c = { TODAY: 0, TOMORROW: 0, LATER: 0, OFF: 0 }; for (const i of list) c[dayOf(byId.get(i.id))]++; return c; };
+
+/** Planned today / tomorrow / later, Motive Power and total for a lock. */
+export function lockSummary(lock, units) {
+  const byId = new Map((units || []).map((u) => [u.id, u]));
+  const p = lockParts(lock, byId), d = countDays(p.shop, byId);
+  return { today: d.TODAY, tomorrow: d.TOMORROW, later: d.LATER + d.OFF, mp: p.mp.length, notAssigned: p.none.length, shopUnits: p.shop.length, total: p.shop.length + p.mp.length + p.none.length };
+}
+
+const BOX = 'padding:8px 10px;border:1px solid #DADCE0;text-align:center;';
+const boxCell = (label, n, color) => `<td style="${BOX}"><div style="font-size:11px;color:#52565B;text-transform:uppercase;letter-spacing:.03em;">${label}</div><div style="font-size:20px;font-weight:bold;color:${color};">${n}</div></td>`;
+
+/** The commitment summary email (Outlook-safe HTML): totals for today / tomorrow, one block per call, then Motive Power. */
 export function buildCommitmentEmailHtml(lock, { units, shopConfigs, anchorDate, calls }) {
   const byId = new Map((units || []).map((u) => [u.id, u]));
-  const items = (lock && lock.items) || [];
-  const head = `<table style="width:100%;border-collapse:collapse;"><tr><td style="background-color:#202124;color:#FFFFFF;padding:10px 12px;font-weight:bold;font-size:14px;">Trail-Only Shop Commitments — ${escapeHtml(shortDate(anchorDate))} report | ${items.length} locomotive(s)</td></tr><tr><td style="background-color:#EEEEEE;padding:6px 12px;border:1px solid #DADCE0;border-top:none;font-size:11.5px;">Locked in by <strong>${escapeHtml(lock ? lock.by : '—')}</strong>${lock && lock.at ? ' at ' + escapeHtml(new Date(lock.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : ''} after the shop calls. Tomorrow's report is checked against this list: closed, at the shop, or missed. Units still on a train that has not arrived are not counted as missed.</td></tr></table>`;
+  const p = lockParts(lock, byId), sum = lockSummary(lock, units);
+  const head = `<table style="width:100%;border-collapse:collapse;"><tr><td style="background-color:#202124;color:#FFFFFF;padding:10px 12px;font-weight:bold;font-size:14px;">Trail-Only Shop Commitments — ${escapeHtml(shortDate(anchorDate))} report | ${sum.total} locomotive(s)</td></tr></table>`
+    + `<table style="width:100%;border-collapse:collapse;margin-top:6px;"><tr>${boxCell('Planned today', sum.today, '#166534')}${boxCell('Planned tomorrow', sum.tomorrow, '#1E40AF')}${boxCell('Day +2 and later', sum.later, '#202124')}${boxCell('Motive Power', sum.mp, '#1E40AF')}${boxCell('Total', sum.total, '#202124')}</tr></table>`;
+  const dayText = (u) => (u && u.dayBucket ? DAY_SHORT_LABELS[u.dayBucket] || '' : '');
   let body = '';
   for (const key of callKeys()) {
     const shops = new Set(callShops(key));
-    const rows = items.filter((i) => i.targetShop && shops.has(i.targetShop));
+    const rows = p.shop.filter((i) => shops.has(i.targetShop));
     const covered = calls && calls.shops && calls.shops[key];
     if (!rows.length) { body += `<p style="margin:14px 0 4px;font-size:12.5px;"><strong>${escapeHtml(callLabel(key, shopConfigs))}</strong> — no commitments${covered ? '' : ' (call not marked done)'}.</p>`; continue; }
-    const mb = callShops(key).map((c) => shopConfigs[c].lrcMailbox).join('; ');
-    body += `<h4 style="margin:16px 0 6px;font-size:13px;color:#202124;">${escapeHtml(callLabel(key, shopConfigs))} (${rows.length}) <span style="font-weight:normal;color:#52565B;font-size:11.5px;">To: ${escapeHtml(mb)}</span></h4><table style="width:100%;border-collapse:collapse;"><tr><th style="${TH}">Unit</th><th style="${TH}">Where now</th><th style="${TH}">Plan</th><th style="${TH}">Work</th><th style="${TH}">Note</th><th style="${TH}">Committed by</th></tr>`;
+    const mb = callShops(key).map((c) => shopConfigs[c].lrcMailbox).join('; '), d = countDays(rows, byId);
+    body += `<h4 style="margin:16px 0 6px;font-size:13px;color:#202124;">${escapeHtml(callLabel(key, shopConfigs))} (${rows.length}: ${d.TODAY} today, ${d.TOMORROW} tomorrow${d.LATER + d.OFF ? `, ${d.LATER + d.OFF} later` : ''}) <span style="font-weight:normal;color:#52565B;font-size:11.5px;">To: ${escapeHtml(mb)}</span></h4><table style="width:100%;border-collapse:collapse;"><tr><th style="${TH}">Unit</th><th style="${TH}">Where now</th><th style="${TH}">Plan</th><th style="${TH}">Work</th><th style="${TH}">Note</th><th style="${TH}">Committed by</th></tr>`;
     for (const it of rows) {
       const u = byId.get(it.id);
-      body += `<tr><td style="${TD}font-family:Consolas,monospace;"><strong>${escapeHtml(it.id)}</strong>${it.targetShop !== key ? ` (${escapeHtml(it.targetShop)})` : ''}</td><td style="${TD}">${escapeHtml(whereText(u))}</td><td style="${TD}">${escapeHtml(it.action ? humanActionLabel(it.action) : '—')}${u && u.dayBucket ? ' · ' + escapeHtml(DAY_SHORT_LABELS[u.dayBucket] || '') : ''}</td><td style="${TD}">${escapeHtml(u ? humanCategoryLabel(u.repairCategory) : '—')}${u && u.isFraOverdue ? ' <strong style="color:#B91C1C;">FRA OVERDUE</strong>' : ''}</td><td style="${TD}">${escapeHtml(it.note || '')}</td><td style="${TD}">${escapeHtml(it.by || 'Not recorded')}</td></tr>`;
+      body += `<tr><td style="${TD}font-family:Consolas,monospace;"><strong>${escapeHtml(it.id)}</strong>${it.targetShop !== key ? ` (${escapeHtml(it.targetShop)})` : ''}</td><td style="${TD}">${escapeHtml(whereText(u))}</td><td style="${TD}">${escapeHtml(it.action ? humanActionLabel(it.action) : '—')}${dayText(u) ? ' · ' + escapeHtml(dayText(u)) : ''}</td><td style="${TD}">${escapeHtml(u ? humanCategoryLabel(u.repairCategory) : '—')}${u && u.isFraOverdue ? ' <strong style="color:#B91C1C;">FRA OVERDUE</strong>' : ''}</td><td style="${TD}">${escapeHtml(it.note || '')}</td><td style="${TD}">${escapeHtml(it.by || 'Not recorded')}</td></tr>`;
     }
     body += '</table>';
   }
-  const other = items.filter((i) => !i.targetShop);
-  const mp = other.filter((i) => i.action === 'REFER_TO_MOTIVE_POWER'), none = other.filter((i) => i.action !== 'REFER_TO_MOTIVE_POWER');
-  if (mp.length) body += `<h4 style="margin:16px 0 6px;font-size:13px;">Motive Power (${mp.length}) <span style="font-weight:normal;color:#52565B;font-size:11.5px;">To: NOC-MP-DESK</span></h4><table style="width:100%;border-collapse:collapse;"><tr><th style="${TH}">Unit</th><th style="${TH}">Where now</th><th style="${TH}">Work</th><th style="${TH}">Note</th><th style="${TH}">Committed by</th></tr>${mp.map((it) => { const u = byId.get(it.id); return `<tr><td style="${TD}font-family:Consolas,monospace;"><strong>${escapeHtml(it.id)}</strong></td><td style="${TD}">${escapeHtml(whereText(u))}</td><td style="${TD}">${escapeHtml(u ? humanCategoryLabel(u.repairCategory) : '—')}</td><td style="${TD}">${escapeHtml(it.note || '')}</td><td style="${TD}">${escapeHtml(it.by || 'Not recorded')}</td></tr>`; }).join('')}</table>`;
-  if (none.length) body += `<h4 style="margin:16px 0 6px;font-size:13px;">Not assigned to a shop (${none.length})</h4><p style="font-size:12px;">${none.map((i) => escapeHtml(i.id)).join(', ')}</p>`;
+  body += `<h4 style="margin:16px 0 6px;font-size:13px;color:#1E40AF;">Motive Power (${p.mp.length}) <span style="font-weight:normal;color:#52565B;font-size:11.5px;">To: NOC-MP-DESK</span></h4>`;
+  body += p.mp.length ? `<table style="width:100%;border-collapse:collapse;"><tr><th style="${TH}">Unit</th><th style="${TH}">Where now</th><th style="${TH}">Work</th><th style="${TH}">Note</th></tr>${p.mp.map((it) => { const u = byId.get(it.id); return `<tr><td style="${TD}font-family:Consolas,monospace;"><strong>${escapeHtml(it.id)}</strong></td><td style="${TD}">${escapeHtml(whereText(u))}</td><td style="${TD}">${escapeHtml(u ? humanCategoryLabel(u.repairCategory) : '—')}${u && u.isFraOverdue ? ' <strong style="color:#B91C1C;">FRA OVERDUE</strong>' : ''}</td><td style="${TD}">${escapeHtml(it.note || '')}</td></tr>`; }).join('')}</table>` : '<p style="font-size:12px;margin:0;">No units handed to Motive Power.</p>';
+  if (p.none.length) body += `<h4 style="margin:16px 0 6px;font-size:13px;">Not assigned to a shop (${p.none.length})</h4><p style="font-size:12px;">${p.none.map((i) => escapeHtml(i.id)).join(', ')}</p>`;
   return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:12px;color:#202124;">${head}${body}</div>`;
 }
 
-/** Mailboxes of every shop with a locked commitment. */
+/** Mailboxes of every shop with a locked commitment, plus the NOC / MP desk when Motive Power has units. */
 export function lockMailboxes(lock, shopConfigs) {
-  const set = new Set((lock && lock.items ? lock.items : []).map((i) => i.targetShop).filter(Boolean));
+  const items = (lock && lock.items) || [];
+  const set = new Set(items.map((i) => i.targetShop).filter(Boolean));
   const mbs = SHOP_CODES.filter((c) => set.has(c)).map((c) => shopConfigs[c].lrcMailbox);
-  if ((lock && lock.items ? lock.items : []).some((i) => i.action === 'REFER_TO_MOTIVE_POWER')) mbs.push('NOC-MP-DESK');
+  if ((lock && lock.mp && lock.mp.length) || items.some((i) => i.action === 'REFER_TO_MOTIVE_POWER')) mbs.push('NOC-MP-DESK');
   return mbs.join('; ');
+}
+
+/** The summary as an email file (.eml): opens in Outlook as a new message ready to send. */
+export function buildCommitmentEml(lock, ctx) {
+  const html = buildCommitmentEmailHtml(lock, ctx), sum = lockSummary(lock, ctx.units);
+  const subject = `Trail-Only Shop Commitments - ${shortDate(ctx.anchorDate)} report (${sum.today} today, ${sum.tomorrow} tomorrow${sum.mp ? `, ${sum.mp} MP` : ''})`;
+  const b64 = typeof Buffer !== 'undefined' ? Buffer.from(html, 'utf8').toString('base64') : btoa(unescape(encodeURIComponent(html)));
+  return [`To: ${lockMailboxes(lock, ctx.shopConfigs)}`, `Subject: ${subject}`, 'X-Unsent: 1', 'MIME-Version: 1.0', 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64.replace(/.{76}/g, '$&\r\n')].join('\r\n');
 }
 
 /** CSV of a lock. */
@@ -172,6 +208,12 @@ export function buildLockCsvString(lock, { units, anchorDate }) {
     const u = byId.get(it.id);
     lines.push([anchorDate, it.id, it.targetShop || '', it.action ? humanActionLabel(it.action) : '', whereText(u), u ? humanCategoryLabel(u.repairCategory) : '', u ? Boolean(u.isFraOverdue) : '', it.by || '', it.at || '', it.note || ''].map(csvEscape).join(','));
   }
-  lines.push(csvEscape(`# Locked commitments | ${anchorDate} | ${(lock && lock.items ? lock.items.length : 0)} unit(s) | locked by ${lock ? lock.by : ''} at ${lock ? lock.at : ''}`));
+  const inItems = new Set(((lock && lock.items) || []).map((i) => i.id));
+  for (const it of (lock && lock.mp) || []) {
+    if (inItems.has(it.id)) continue;
+    const u = byId.get(it.id);
+    lines.push([anchorDate, it.id, 'MP', humanActionLabel('REFER_TO_MOTIVE_POWER'), whereText(u), u ? humanCategoryLabel(u.repairCategory) : '', u ? Boolean(u.isFraOverdue) : '', '', '', it.note || ''].map(csvEscape).join(','));
+  }
+  lines.push(csvEscape(`# Locked commitments | ${anchorDate} | ${lockSummary(lock, units).total} unit(s) | locked by ${lock ? lock.by : ''} at ${lock ? lock.at : ''}`));
   return lines.join('\n');
 }

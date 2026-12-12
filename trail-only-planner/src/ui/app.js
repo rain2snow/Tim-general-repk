@@ -28,7 +28,7 @@ import { triggerBlobDownload, openPortableModal, applyJsonFromModal } from './mo
 import { renderSelfTestsDrawer } from './selfTestDrawer.js';
 import { renderAccountability } from './accountabilityView.js';
 import { renderShopCalls, callsToday } from './shopCallView.js';
-import { markCall, lockCommitments, trimCalls, buildLockCsvString, lockMailboxes } from '../core/shopCalls.js';
+import { markCall, lockCommitments, trimCalls, buildLockCsvString, lockMailboxes, buildCommitmentEml } from '../core/shopCalls.js';
 import { loadPlan } from './persist.js';
 import { initIdentity, plannerName } from './identity.js';
 import { initSync, noteChange, flushNow, pollNow, syncNow, pendingCount, resetLogged, sync, syncLabel } from './sharedState.js';
@@ -352,6 +352,7 @@ function wireShopCalls() {
     }
     if (t.closest('#callCopyHtmlBtn')) { copyHtml(t.closest('#callCopyHtmlBtn'), document.getElementById('callEmail')); return; }
     if (t.closest('#callCopyToBtn')) { const b = t.closest('#callCopyToBtn'), mb = lockMailboxes(callsToday().lock, appState.shopConfigs); try { await navigator.clipboard.writeText(mb); } catch (_e) { /* shown below */ } const p = b.textContent; b.textContent = `Copied: ${mb}`; setTimeout(() => { b.textContent = p; }, 1500); return; }
+    if (t.closest('#callEmlBtn')) { triggerBlobDownload(`trail-only-commitments-${appState.anchorDate}.eml`, buildCommitmentEml(callsToday().lock, { units: appState.plannedUnits, shopConfigs: appState.shopConfigs, anchorDate: appState.anchorDate, calls: callsToday() }), 'message/rfc822'); return; }
     if (t.closest('#callCsvBtn')) { triggerBlobDownload(`trail-only-locked-commitments-${appState.anchorDate}.csv`, buildLockCsvString(callsToday().lock, { units: appState.plannedUnits, anchorDate: appState.anchorDate }), 'text/csv;charset=utf-8'); return; }
     const tr = t.closest('tr[data-unit-id]');
     if (tr) openInspector(tr.getAttribute('data-unit-id'));

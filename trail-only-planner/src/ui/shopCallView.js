@@ -8,7 +8,7 @@
 import { appState } from './state.js';
 import { DAY_SHORT_LABELS } from '../core/constants.js';
 import { escapeHtml, actionBadgeClass, humanActionLabel, humanCategoryLabel, formatStationDisplay, formatArrivalBadge, shortTierLabel } from '../core/format.js';
-import { callKeys, callShops, callLabel, buildCall, lockDrift, buildCommitmentEmailHtml, lockMailboxes } from '../core/shopCalls.js';
+import { callKeys, callShops, callLabel, buildCall, lockDrift, buildCommitmentEmailHtml, lockMailboxes, lockSummary } from '../core/shopCalls.js';
 import { committedBadge } from './accountabilityView.js';
 
 const SEND = 'SEND';
@@ -68,15 +68,17 @@ function renderShop(key, rec, keys) {
 function renderSend(rec, keys) {
   const left = keys.filter((k) => !rec.shops[k]), lock = rec.lock;
   const committed = appState.plannedUnits.filter((u) => u.override && u.override.confirmedAddressed).length;
-  let html = `<div class="call-head"><div><div class="call-title">Lock in the commitments and send</div><div class="muted">${committed} locomotive(s) committed for the ${escapeHtml(appState.anchorDate)} report. Tomorrow's report is checked against the locked list; units still on a train that has not arrived are not counted as missed.</div>`
+  const mpNow = appState.plannedUnits.filter((u) => u.override && u.override.manualShopOverride === 'MP').length;
+  let html = `<div class="call-head"><div><div class="call-title">Lock in the commitments and send</div><div class="muted">${committed} locomotive(s) committed${mpNow ? ` and ${mpNow} handed to Motive Power` : ''} for the ${escapeHtml(appState.anchorDate)} report. Tomorrow's report is checked against the locked list; units still on a train that has not arrived are not counted as missed.</div>`
     + (left.length ? `<div class="call-warn">Not covered yet: ${left.map((k) => `<button type="button" class="link-btn" data-call-key="${k}">${escapeHtml(k)}</button>`).join(', ')}</div>` : '<div class="call-ok">Every shop is covered.</div>') + '</div>'
-    + `<div class="call-actions"><button type="button" class="btn btn-sm btn-primary" id="callLockBtn" ${committed ? '' : 'disabled'}>${lock ? '🔒 Re-lock with current commitments' : `🔒 Lock in ${committed} commitment(s)`}</button></div></div>`;
+    + `<div class="call-actions"><button type="button" class="btn btn-sm btn-primary" id="callLockBtn" ${committed || mpNow ? '' : 'disabled'}>${lock ? '🔒 Re-lock with current commitments' : `🔒 Lock in ${committed} commitment(s)${mpNow ? ` + ${mpNow} MP` : ''}`}</button></div></div>`;
   if (lock) {
     const drift = lockDrift(lock, appState.plannedUnits);
     const changed = drift.added.length + drift.removed.length;
-    html += `<div class="call-lock-bar"><span class="badge badge-green">Locked by ${escapeHtml(lock.by)} · ${escapeHtml(new Date(lock.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} · ${lock.items.length} unit(s)</span>`
+    const sum = lockSummary(lock, appState.plannedUnits);
+    html += `<div class="call-lock-bar"><span class="badge badge-green">Locked by ${escapeHtml(lock.by)} · ${escapeHtml(new Date(lock.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} · ${sum.total} unit(s)</span><span class="badge" id="callLockSummary">${sum.today} today · ${sum.tomorrow} tomorrow${sum.later ? ` · ${sum.later} later` : ''} · ${sum.mp} Motive Power</span>`
       + (changed ? `<span class="badge badge-amber" title="${escapeHtml([drift.added.length ? 'Added: ' + drift.added.join(', ') : '', drift.removed.length ? 'Removed: ' + drift.removed.join(', ') : ''].filter(Boolean).join(' · '))}">${changed} change(s) since the lock: re-lock to include them</span>` : '')
-      + `<button type="button" class="btn btn-sm" id="callCopyToBtn">Copy "To:" (${escapeHtml(lockMailboxes(lock, appState.shopConfigs) || '—')})</button><button type="button" class="btn btn-sm" id="callCopyHtmlBtn">Copy email</button><button type="button" class="btn btn-sm" id="callCsvBtn">Download (.csv)</button></div>`
+      + `<button type="button" class="btn btn-sm" id="callCopyToBtn">Copy "To:" (${escapeHtml(lockMailboxes(lock, appState.shopConfigs) || '—')})</button><button type="button" class="btn btn-sm" id="callCopyHtmlBtn">Copy email</button><button type="button" class="btn btn-sm btn-primary" id="callEmlBtn" title="Opens in Outlook as a new message with the To: list and summary filled in">Export email (.eml)</button><button type="button" class="btn btn-sm" id="callCsvBtn">Download (.csv)</button></div>`
       + `<div class="call-email" id="callEmail">${buildCommitmentEmailHtml(lock, { units: appState.plannedUnits, shopConfigs: appState.shopConfigs, anchorDate: appState.anchorDate, calls: rec })}</div>`;
   }
   return html;

@@ -41,7 +41,7 @@ Plus pit capacity / carryover, the hash-stamped `.json` shift handoff, and **Ver
   yard holds, manual shop, notes, pit capacity, shift date, winter priority, report loads, audit baseline.
 * **"Committed by"** shows on the triage and shop-truck rows (`✓ Committed · Dana · Dec 11, 14:03`) and in
   the LRC email (`[COMMITTED — Dana]`), so a shop knows whom to call.
-* **6. Accountability** tab: commitments in force with owner, age and today's status (open, at the target
+* **6. Audit** tab: commitments in force with owner, age and today's status (open, at the target
   shop, or *cleared from the report*, i.e. addressed); **priority units without an owner** (FRA overdue, or a
   pit slot today/tomorrow, not committed) with a one-click commit; per-planner summary and filter; the
   searchable activity log; CSV export.
@@ -72,7 +72,7 @@ locomotive committed on the outgoing report is scored against the new one (`src/
 
 * The check is kept per new report date (newest 30), shared with every planner on the hosted site, and
   runs once per report date: re-loading the same day's report does not score it again.
-* **6. Accountability → Next-day check**: the latest check (or any earlier one, or all of them) with
+* **6. Audit → Next-day check**: the latest check (or any earlier one, or all of them) with
   closed / at shop / missed counts and closed rate, a row per unit (who committed, when, the committed shop
   and where it is now), and each planner's **track record**. The planner filter applies.
 * The tab shows a red **"N missed"** flag; a missed commitment stays in force and shows
@@ -112,9 +112,13 @@ The app opens on **0. Shop Calls**, the orchestrator's daily routine with motive
    the Inspector for notes. **Mark call done ▸** moves to the next shop; the chips show progress and
    committed / total per shop.
 3. **Lock in & send** freezes the commitments (shared collection `calls`, keyed by report date) and shows
-   one summary email by shop (Copy email, Copy "To:" with the mailboxes of shops that have commitments,
-   CSV). A commitment changed after the lock is flagged until you re-lock.
-4. When the next report loads, **6. Accountability → Next-day check** scores the locked list (or the
+   one summary email: boxes at the top for planned today / tomorrow / day +2 and later / Motive Power / total,
+   then one block per shop (with its today / tomorrow split) and a **Motive Power** section listing every unit
+   whose manual shop override is MP (`lock.mp`, committed or not). Buttons: Copy email, Copy "To:" (shop
+   mailboxes plus NOC-MP-DESK when MP has units), **Export email (.eml)** (opens in Outlook as an unsent
+   message with To, Subject and the HTML body) and CSV (MP units included). A commitment changed after the
+   lock is flagged until you re-lock.
+4. When the next report loads, **6. Audit → Next-day check** scores the locked list (or the
    commitments in force when nothing was locked): closed, at shop, **train not arrived (late, not counted)**
    or missed. Closed rate and compliance leave late trains out, and a late train does not extend a
    "missed N days running" streak. The Shift Compliance Auditor (tab 3) treats a unit still on a train to

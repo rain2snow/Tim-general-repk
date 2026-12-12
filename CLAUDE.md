@@ -243,11 +243,11 @@ Swap plans saved with the old field names `spoke` / `toSpoke` are still read, th
 Rebuild of Tim's Gemini single-file planner (original in `trail-only-planner/reference/`), same stack and
 Cloudflare Pages setup as above (Basic Auth middleware, KV binding **`TRAIL_KV`**, `api/state` + `api/activity`).
 `trail-only-planner/README.md` is its guide. Commands are the same (`npm test`, `npm run test:e2e`: parity,
-accountability, shared). Its accountability log, "committed by" and the Accountability tab are the rebuild's
+accountability, shared). Its accountability log, "committed by" and the Audit tab (formerly Accountability) are the rebuild's
 additions; `tests/e2e/parity.mjs` normalises only those. The **next-day commitment check** (`core/commitCheck.js`,
 shared collection `checks` keyed by report date) scores yesterday's commitments closed / at shop / missed when a
 later day's report loads (`loadFromBuffer` snapshots, `recomputeAll` scores). **Shop Calls** (tab 0, the default view; `core/shopCalls.js`, shared collection `calls` keyed by report date) walks
-the shops (at shop / inbound / nearby shop-truck units), then locks the commitments; the next-day check scores the lock
+the shops (at shop / inbound / nearby shop-truck units), then locks the commitments (the lock also lists Motive Power units as `lock.mp`; the summary email has today / tomorrow / MP boxes and exports as `.eml`); the next-day check scores the lock
 and counts a unit still on a train to its shop as `IN_TRANSIT` (late, left out of the rates). E2E scripts click the
 explorer tab after load. Do not push to Cloudflare-built branches until Tim approves the design (his build limits). Hosted sync is manual (Tim's KV limits): only the header **⇅ Sync** button (`syncNow`) writes or polls KV; page
 open does one `GET api/state`. Never add automatic KV calls. Shop network additions (`LEGACY_NETWORK` off): Waterloo `WRL` as an 11th shop, units with no shop mapped to the
