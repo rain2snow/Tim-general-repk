@@ -98,6 +98,27 @@ locomotive committed on the outgoing report is scored against the new one (`src/
 * The parity e2e sets `globalThis.__TRAIL_LEGACY_NETWORK__` to compare against the original 10-shop planner;
   `tests/e2e/network.mjs` covers the additions.
 
+## What the rebuild adds: shop calls, lock and next-day check
+
+The app opens on **0. Shop Calls**, the orchestrator's daily routine with motive power and the shops:
+
+1. Load today's report. Yesterday's locked commitments are checked against it automatically.
+2. **Call each shop** (WCT + KIR are one call). Each call lists what is **at the shop now**, what is
+   **inbound by train** (soonest first) and the **line point units nearby** that a shop truck could reach
+   (shop-truck work first, nearest first, with straight-line km). Commit units from the list; a row opens
+   the Inspector for notes. **Mark call done ▸** moves to the next shop; the chips show progress and
+   committed / total per shop.
+3. **Lock in & send** freezes the commitments (shared collection `calls`, keyed by report date) and shows
+   one summary email by shop (Copy email, Copy "To:" with the mailboxes of shops that have commitments,
+   CSV). A commitment changed after the lock is flagged until you re-lock.
+4. When the next report loads, **6. Accountability → Next-day check** scores the locked list (or the
+   commitments in force when nothing was locked): closed, at shop, **train not arrived (late, not counted)**
+   or missed. Closed rate and compliance leave late trains out, and a late train does not extend a
+   "missed N days running" streak. The Shift Compliance Auditor (tab 3) treats a unit still on a train to
+   its planned shop the same way.
+
+Code: `src/core/shopCalls.js` (pure), `src/ui/shopCallView.js`; `tests/e2e/calls.mjs` walks the whole day.
+
 ## Hosting on Cloudflare Pages (same as the dispatch console)
 
 Create a second Pages project from this repository:

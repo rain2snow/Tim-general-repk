@@ -29,7 +29,7 @@ describe('next-day commitment check', () => {
     expect(byId.CN5470.outcome).toBe('AT_SHOP');
     expect(byId.CN3066).toMatchObject({ outcome: 'MISSED', train: 'Q11651-02', note: 'hold at MAC', by: 'Bo' });
     expect(rec).toMatchObject({ fromDate: '2026-12-02', toDate: '2026-12-03', by: 'Cy' });
-    expect(countOutcomes(rec.results)).toEqual({ total: 3, CLOSED: 1, AT_SHOP: 1, MISSED: 1, closeRate: 33 });
+    expect(countOutcomes(rec.results)).toEqual({ total: 3, CLOSED: 1, AT_SHOP: 1, IN_TRANSIT: 0, MISSED: 1, counted: 3, closeRate: 33, compliance: 67 });
   });
   it('keeps one check per report date, newest 30', () => {
     let checks = {};
@@ -47,8 +47,17 @@ describe('next-day commitment check', () => {
   });
   it('gives each planner a track record', () => {
     expect(trackRecord([rec])).toEqual([
-      { by: 'Bo', total: 2, CLOSED: 0, AT_SHOP: 1, MISSED: 1, closeRate: 0 },
-      { by: 'Ann', total: 1, CLOSED: 1, AT_SHOP: 0, MISSED: 0, closeRate: 100 }]);
+      { by: 'Bo', total: 2, CLOSED: 0, AT_SHOP: 1, IN_TRANSIT: 0, MISSED: 1, counted: 2, closeRate: 0, compliance: 50 },
+      { by: 'Ann', total: 1, CLOSED: 1, AT_SHOP: 0, IN_TRANSIT: 0, MISSED: 0, counted: 1, closeRate: 100, compliance: 100 }]);
+  });
+  it('a unit on a train that has not arrived yet is not counted as missed', () => {
+    const late = { ...snap, items: snap.items.map((i) => (i.id === 'CN3066' ? { ...i, train: 'Q11651-02' } : i)) };
+    const r = scoreCommitments(late, { units: day2.units, shopConfigs: StateVault.cloneFactoryShops(), anchorDate: '2026-12-03', fileName: 'Dec 03.csv', by: 'Cy', at: 'x' });
+    expect(r.results.find((x) => x.id === 'CN3066').outcome).toBe('IN_TRANSIT');
+    expect(countOutcomes(r.results)).toMatchObject({ IN_TRANSIT: 1, MISSED: 0, counted: 2, closeRate: 50, compliance: 100 });
+    expect(missStreak({ a: { toDate: '2026-12-04', results: [{ id: 'X', outcome: 'IN_TRANSIT' }] }, b: { toDate: '2026-12-03', results: [{ id: 'X', outcome: 'MISSED' }] } }, 'X')).toBe(1);
+    expect(describeCheck(r)[0].text).toMatch(/1 on a train not arrived yet \(not counted\)/);
+    expect(checkError('2026-12-03', r)).toBe('');
   });
   it('is shared, validated and logged once', () => {
     expect(checkError('2026-12-03', rec)).toBe('');
@@ -69,6 +78,6 @@ describe('next-day commitment check', () => {
     expect(lines[0]).toMatch(/^CHECK_DATE,COMMITTED_ON,UNIT_ID,COMMITTED_BY/);
     expect(lines[1]).toMatch(/^2026-12-03,2026-12-02,CN2323,Ann,2026-12-02T08:00:00Z,[A-Z]*,.*,Closed,Off the report,,,$/);
     expect(lines).toHaveLength(5);
-    expect(lines.at(-1)).toMatch(/1 closed, 1 at shop, 1 missed \(33% closed\) \| stamp/);
+    expect(lines.at(-1)).toMatch(/1 closed, 1 at shop, 1 missed, 0 train not arrived \(33% closed\) \| stamp/);
   });
 });

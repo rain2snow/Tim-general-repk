@@ -246,7 +246,10 @@ Cloudflare Pages setup as above (Basic Auth middleware, KV binding **`TRAIL_KV`*
 accountability, shared). Its accountability log, "committed by" and the Accountability tab are the rebuild's
 additions; `tests/e2e/parity.mjs` normalises only those. The **next-day commitment check** (`core/commitCheck.js`,
 shared collection `checks` keyed by report date) scores yesterday's commitments closed / at shop / missed when a
-later day's report loads (`loadFromBuffer` snapshots, `recomputeAll` scores). Hosted sync is manual (Tim's KV limits): only the header **⇅ Sync** button (`syncNow`) writes or polls KV; page
+later day's report loads (`loadFromBuffer` snapshots, `recomputeAll` scores). **Shop Calls** (tab 0, the default view; `core/shopCalls.js`, shared collection `calls` keyed by report date) walks
+the shops (at shop / inbound / nearby shop-truck units), then locks the commitments; the next-day check scores the lock
+and counts a unit still on a train to its shop as `IN_TRANSIT` (late, left out of the rates). E2E scripts click the
+explorer tab after load. Do not push to Cloudflare-built branches until Tim approves the design (his build limits). Hosted sync is manual (Tim's KV limits): only the header **⇅ Sync** button (`syncNow`) writes or polls KV; page
 open does one `GET api/state`. Never add automatic KV calls. Shop network additions (`LEGACY_NETWORK` off): Waterloo `WRL` as an 11th shop, units with no shop mapped to the
 nearest repair location (`core/nearestShop.js`, `shopBasis` on the unit, no slot), and WCT + KIR as one LRC tab `CHI`
 (`LRC_GROUPS`); parity runs with `__TRAIL_LEGACY_NETWORK__` set. The repository is public: do not commit real LMS

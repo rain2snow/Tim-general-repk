@@ -74,6 +74,7 @@ function setLocal(sh) {
   appState.previousPlan = s.previousPlan;
   appState.commitmentChecks = s.commitmentChecks;
   appState.previousReport = s.previousReport;
+  appState.shopCalls = s.shopCalls;
 }
 
 function appendLog(entries) {

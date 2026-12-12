@@ -33,6 +33,7 @@ await page.click('#identitySaveBtn');
 check(/Enter your name/.test(await page.textContent('#identityMsg')), 'a name is required');
 await page.fill('#identityInput', 'Dana Planner');
 await page.press('#identityInput', 'Enter');
+await page.click('.view-tab[data-view="explorer"]');
 check(!(await page.isVisible('#identityModal')) && (await page.textContent('#plannerName')) === 'Dana Planner', 'the name shows in the header');
 check((await page.textContent('#syncBadge')) === 'Saved in this browser', 'opened from disk: saved in this browser');
 
@@ -64,6 +65,8 @@ await shot('accountability.png');
 
 // a reload keeps the report, commitments and the log
 await page.reload();
+await page.waitForFunction(() => document.getElementById('kpiTotalUnits').textContent !== '0');
+await page.click('.view-tab[data-view="explorer"]');
 await page.waitForFunction(() => document.getElementById('kpiTotalUnits').textContent === '112');
 check(!(await page.isVisible('#identityModal')), 'the name is remembered');
 await page.click('.view-tab[data-view="accountability"]');
@@ -104,7 +107,7 @@ const strip = await page.textContent('#accCheckStrip');
 check(/Commitments Checked4/.test(strip) && /Closed2/.test(strip) && /At Shop, Not Closed1/.test(strip) && /Missed1/.test(strip) && /Closed Rate50%/.test(strip), 'check summary: 4 checked, 2 closed, 1 at shop, 1 missed');
 const checkRows = await page.$$eval('#accCheckBody tr', (trs) => trs.map((t) => t.textContent));
 check(checkRows.length === 4 && /^CN3066.*Dana Planner.*Missed.*Missed 1 day running.*Q11651-02/.test(checkRows[0]) && /CN5470.*At shop, not closed yet/.test(checkRows[1]) && checkRows.slice(2).every((t) => /Closed.*Off the report/.test(t)), 'each unit is closed, at shop or missed, missed first');
-check(/Dana Planner4211\s*50%/.test(await page.textContent('#accTrackBody')), 'the planner\'s track record');
+check(/Dana Planner42101\s*50%/.test(await page.textContent('#accTrackBody')), 'the planner\'s track record');
 check(/CN3066.*Missed 1 day running/.test(await page.textContent('#accCommitBody')), 'the missed commitment carries over, flagged');
 check(/Next-day check of Dec 2 commitments against the Dec 3 report: 2 closed, 1 at shop, 1 missed/.test(await page.textContent('#accLogBody')), 'the check is in the activity log');
 await page.evaluate(() => { document.getElementById('accCheckHead').scrollIntoView(); window.scrollBy(0, -330); });

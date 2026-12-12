@@ -3,6 +3,7 @@
  * committed on the previous report is scored against the new one:
  *   CLOSED   no longer on the report (the defect was closed in SAP-PM)
  *   AT_SHOP  still on the report, but sitting at the shop it was committed to (being worked)
+ *   IN_TRANSIT still on a train to that shop that has not arrived yet (late): not counted as missed
  *   MISSED   still on the report and not at that shop
  * A check is kept per new report date (shared collection `checks`, key YYYY-MM-DD), so the
  * Accountability view can show each day's result, a per-planner track record and how many days in a
@@ -11,8 +12,8 @@
 import { isPhysicallyAtShop } from './allocate.js';
 import { csvEscape, formatStationDisplay, humanActionLabel } from './format.js';
 
-export const CHECK_OUTCOMES = ['CLOSED', 'AT_SHOP', 'MISSED'];
-export const CHECK_LABELS = { CLOSED: 'Closed', AT_SHOP: 'At shop, not closed yet', MISSED: 'Missed' };
+export const CHECK_OUTCOMES = ['CLOSED', 'AT_SHOP', 'IN_TRANSIT', 'MISSED'];
+export const CHECK_LABELS = { CLOSED: 'Closed', AT_SHOP: 'At shop, not closed yet', IN_TRANSIT: 'Train not arrived yet (not counted)', MISSED: 'Missed' };
 export const CHECKS_KEEP = 30;
 const MAX_RESULTS = 2000;
 
@@ -23,7 +24,9 @@ const MAX_RESULTS = 2000;
 export function snapshotCommitments({ units, commitments, anchorDate, fileName }) {
   const items = (units || []).filter((u) => u.override && u.override.confirmedAddressed === true).map((u) => {
     const c = commitments && commitments.get ? commitments.get(u.id) : null;
-    return { id: u.id, by: c ? c.by : null, at: c ? c.at : null, targetShop: u.targetShop || null, action: u.action || null, note: (u.override && u.override.plannerNote) || '' };
+    const it = { id: u.id, by: c ? c.by : null, at: c ? c.at : null, targetShop: u.targetShop || null, action: u.action || null, note: (u.override && u.override.plannerNote) || '' };
+    if (u.train) it.train = u.train;
+    return it;
   }).sort((a, b) => (a.id < b.id ? -1 : 1));
   return items.length ? { fromDate: anchorDate, fromFile: fileName, items } : null;
 }
@@ -33,19 +36,35 @@ export function scoreCommitments(snap, { units, shopConfigs, anchorDate, fileNam
   const byId = new Map((units || []).map((u) => [u.id, u]));
   const results = snap.items.map((it) => {
     const u = byId.get(it.id);
-    const outcome = !u ? 'CLOSED' : (it.targetShop && isPhysicallyAtShop(u, it.targetShop, shopConfigs) ? 'AT_SHOP' : 'MISSED');
+    const outcome = !u ? 'CLOSED' : (it.targetShop && isPhysicallyAtShop(u, it.targetShop, shopConfigs) ? 'AT_SHOP' : (trainNotArrived(u, it) ? 'IN_TRANSIT' : 'MISSED'));
     const r = { id: it.id, by: it.by, at: it.at, targetShop: it.targetShop, action: it.action, outcome };
     if (u) { r.location = u.canonPresent || null; r.train = u.train || null; r.hours = u.trailOnlyHours; }
     if (it.note) r.note = it.note;
     return r;
   });
-  return { fromDate: snap.fromDate, toDate: anchorDate, fromFile: snap.fromFile, toFile: fileName, by: by || 'unknown', at, results };
+  const rec = { fromDate: snap.fromDate, toDate: anchorDate, fromFile: snap.fromFile, toFile: fileName, by: by || 'unknown', at, results };
+  if (snap.locked) rec.locked = true;
+  return rec;
 }
 
+/**
+ * A late train: the unit is still on a train that is taking it to the committed shop (or its metro hub),
+ * or still on the train it was on when committed. That is the railway's delay, not a missed commitment.
+ */
+export function trainNotArrived(u, it) {
+  if (!u || !u.train || !it) return false;
+  const shop = it.targetShop;
+  if (shop && (u.destDirectShop === shop || (u.destMetroHub && u.destMetroHub.baseShop === shop))) return true;
+  return Boolean(it.train && it.train === u.train);
+}
+
+/** Counts per outcome. Units on a train that has not arrived are left out of the rates. */
 export function countOutcomes(results) {
-  const c = { total: 0, CLOSED: 0, AT_SHOP: 0, MISSED: 0 };
-  for (const r of results || []) { c.total++; c[r.outcome]++; }
-  c.closeRate = c.total ? Math.round((c.CLOSED / c.total) * 100) : 0;
+  const c = { total: 0, CLOSED: 0, AT_SHOP: 0, IN_TRANSIT: 0, MISSED: 0 };
+  for (const r of results || []) { c.total++; c[r.outcome] = (c[r.outcome] || 0) + 1; }
+  c.counted = c.total - c.IN_TRANSIT;
+  c.closeRate = c.counted ? Math.round((c.CLOSED / c.counted) * 100) : 0;
+  c.compliance = c.counted ? Math.round(((c.CLOSED + c.AT_SHOP) / c.counted) * 100) : 100;
   return c;
 }
 
@@ -66,6 +85,7 @@ export function missStreak(checks, id) {
   for (const c of sortedChecks(checks)) {
     const r = c.results.find((x) => x.id === id);
     if (!r) { if (n) break; continue; }
+    if (r.outcome === 'IN_TRANSIT') continue;   // a late train neither counts nor breaks the run
     if (r.outcome !== 'MISSED') break;
     n++;
   }
@@ -102,11 +122,13 @@ const shortDate = (iso) => {
 /** Accountability log entries for a new check: one summary line, then one per unit. */
 export function describeCheck(v) {
   const c = countOutcomes(v.results), from = shortDate(v.fromDate), to = shortDate(v.toDate);
-  const out = [{ unit: null, kind: 'CHECK', text: `Next-day check of ${from} commitments against the ${to} report: ${c.CLOSED} closed, ${c.AT_SHOP} at shop, ${c.MISSED} missed (${c.closeRate}% closed)` }];
+  const late = c.IN_TRANSIT ? `, ${c.IN_TRANSIT} on a train not arrived yet (not counted)` : '';
+  const out = [{ unit: null, kind: 'CHECK', text: `Next-day check of ${from} ${v.locked ? 'locked ' : ''}commitments against the ${to} report: ${c.CLOSED} closed, ${c.AT_SHOP} at shop, ${c.MISSED} missed${late} (${c.closeRate}% closed)` }];
   for (const r of v.results) {
     const who = r.by ? ` (committed by ${r.by})` : '';
     const what = r.outcome === 'CLOSED' ? 'closed, no longer on the report'
       : r.outcome === 'AT_SHOP' ? `at ${r.targetShop}, not closed yet`
+        : r.outcome === 'IN_TRANSIT' ? `still on ${r.train || 'its train'}, not arrived yet (late train, not counted as missed)`
         : `missed, still on the report at ${formatStationDisplay(r.location)}${r.targetShop ? `, not at ${r.targetShop}` : ''}`;
     out.push({ unit: r.id, kind: `CHECK_${r.outcome}`, text: `${from} commitment${who} on the ${to} report: ${what}` });
   }
@@ -120,6 +142,6 @@ export function buildCommitCheckCsvString(list, stamp) {
     lines.push([c.toDate, c.fromDate, r.id, r.by || '', r.at || '', r.targetShop || '', r.action ? humanActionLabel(r.action) : '', CHECK_LABELS[r.outcome], r.location ? formatStationDisplay(r.location) : (r.outcome === 'CLOSED' ? 'Off the report' : ''), r.train || '', r.hours ?? '', r.note || ''].map(csvEscape).join(','));
   }
   const all = countOutcomes(list.flatMap((c) => c.results));
-  lines.push(csvEscape(`# Next-Day Commitment Check | ${list.length} check(s) | ${all.total} commitment(s): ${all.CLOSED} closed, ${all.AT_SHOP} at shop, ${all.MISSED} missed (${all.closeRate}% closed) | ${stamp}`));
+  lines.push(csvEscape(`# Next-Day Commitment Check | ${list.length} check(s) | ${all.total} commitment(s): ${all.CLOSED} closed, ${all.AT_SHOP} at shop, ${all.MISSED} missed, ${all.IN_TRANSIT} train not arrived (${all.closeRate}% closed) | ${stamp}`));
   return lines.join('\n');
 }

@@ -27,6 +27,8 @@ import { copyRichLrcHtml, renderLrcGenerator, applyPresetToDays } from './lrcVie
 import { triggerBlobDownload, openPortableModal, applyJsonFromModal } from './modal.js';
 import { renderSelfTestsDrawer } from './selfTestDrawer.js';
 import { renderAccountability } from './accountabilityView.js';
+import { renderShopCalls, callsToday } from './shopCallView.js';
+import { markCall, lockCommitments, trimCalls, buildLockCsvString, lockMailboxes } from '../core/shopCalls.js';
 import { loadPlan } from './persist.js';
 import { initIdentity, plannerName } from './identity.js';
 import { initSync, noteChange, flushNow, pollNow, syncNow, pendingCount, resetLogged, sync, syncLabel } from './sharedState.js';
@@ -101,7 +103,7 @@ export function renderAll() {
   renderOutdatedFileWarning(); renderKpis(); renderShopOverviewStrip(); renderCapacityTable();
   renderMultiSelectFilters(); renderTriageExplorer(); renderComplianceAuditor(); renderShopTruckView();
   renderLrcGenerator(); if (appState.selectedUnitId) renderInspector(appState.selectedUnitId);
-  renderAccountability(); renderSync();
+  renderAccountability(); renderShopCalls(); renderSync();
 }
 
 export async function loadFromBuffer(buf, fn, opts = {}) {
@@ -117,7 +119,12 @@ export async function loadFromBuffer(buf, fn, opts = {}) {
         appState.compareManual = false;
         // a later day's report: check the commitments made on this one (once per report date)
         const done = appState.commitmentChecks[inf];
-        if (!done || done.fromDate !== appState.anchorDate) appState.pendingCommitSnapshot = snapshotCommitments({ units: appState.plannedUnits, commitments: appState.commitments, anchorDate: appState.anchorDate, fileName: appState.fileName });
+        if (!done || done.fromDate !== appState.anchorDate) {
+          // the list locked in after the shop calls, when there is one; otherwise the commitments in force
+          const lock = appState.shopCalls[appState.anchorDate] && appState.shopCalls[appState.anchorDate].lock;
+          appState.pendingCommitSnapshot = lock ? { fromDate: appState.anchorDate, fromFile: lock.fileName || appState.fileName, items: lock.items, locked: true }
+            : snapshotCommitments({ units: appState.plannedUnits, commitments: appState.commitments, anchorDate: appState.anchorDate, fileName: appState.fileName });
+        }
       }
     }
     appState.rawRows = p.rows; appState.fileName = fn; if (inf) appState.anchorDate = inf;
@@ -129,7 +136,8 @@ export async function loadBuiltinSample(opts) { clearError(); const embeddedRaw 
 export function switchMainView(v) {
   appState.activeView = v;
   document.querySelectorAll('.view-tab').forEach(t => { const a = t.getAttribute('data-view') === v; t.classList.toggle('active', a); t.setAttribute('aria-selected', a ? 'true' : 'false'); });
-  ['explorer', 'lrc', 'compliance', 'shoptruck', 'compare', 'accountability'].forEach(id => document.getElementById(id === 'shoptruck' ? 'shopTruckView' : id + 'View').style.display = v === id ? 'block' : 'none');
+  ['calls', 'explorer', 'lrc', 'compliance', 'shoptruck', 'compare', 'accountability'].forEach(id => { const el = document.getElementById(id === 'shoptruck' ? 'shopTruckView' : id + 'View'); if (el) el.style.display = v === id ? 'block' : 'none'; });
+  if (v === 'calls') renderShopCalls();
   if (v === 'lrc') renderLrcGenerator(); if (v === 'compliance') renderComplianceAuditor(); if (v === 'shoptruck') renderShopTruckView(); if (v === 'compare') renderCompareView(); if (v === 'accountability') renderAccountability();
 }
 
@@ -188,6 +196,7 @@ function wireEvents() {
     appState.activeKpiFilter = (appState.activeKpiFilter === k && k !== 'ALL') ? 'ALL' : k; if (appState.activeView !== 'explorer') switchMainView('explorer'); renderKpis(); renderTriageExplorer();
   }));
   document.querySelectorAll('.view-tab').forEach(t => t.addEventListener('click', () => switchMainView(t.getAttribute('data-view'))));
+  wireShopCalls();
   document.getElementById('searchInput').addEventListener('input', e => { appState.searchQuery = e.target.value; renderTriageExplorer(); });
   const fb = document.getElementById('explorerFilterBar');
   fb.addEventListener('click', e => {
@@ -272,6 +281,7 @@ function wireEvents() {
  */
 export async function startApp({ sample, server }) {
   if (LEGACY_NETWORK) document.querySelectorAll('[data-rebuild-network]').forEach(el => el.parentNode.removeChild(el));
+  else document.querySelectorAll('[data-legacy-only]').forEach(el => el.parentNode.removeChild(el));
   appState.sample = sample;
   const saved = loadPlan();
   if (saved) {
@@ -283,6 +293,7 @@ export async function startApp({ sample, server }) {
     appState.previousPlan = saved.previousPlan || null;
     if (saved.commitmentChecks && typeof saved.commitmentChecks === 'object') appState.commitmentChecks = saved.commitmentChecks;
     if (saved.previousReport && Array.isArray(saved.previousReport.rows)) appState.previousReport = saved.previousReport;
+    if (saved.shopCalls && typeof saved.shopCalls === 'object') appState.shopCalls = saved.shopCalls;
     if (saved.lrcEmailConfig && saved.lrcEmailConfig.days && saved.lrcEmailConfig.sections) appState.lrcEmailConfig = saved.lrcEmailConfig;
   }
   initSync({ server, recompute: recomputeAll, renderSync });
@@ -293,6 +304,8 @@ export async function startApp({ sample, server }) {
   window.addEventListener('pagehide', flushNow);
   if (!appState.rawRows.length) { await loadBuiltinSample({ silent: true }); resetLogged(); }
   else recomputeAll({ fromSync: true });
+  // rebuild: the day starts on the shop calls (the original opened on the triage workbench)
+  if (!LEGACY_NETWORK) switchMainView('calls');
 
   // the original exposed these for its console self-tests; kept for the e2e parity check and debugging
   window.runSelfTests = () => runSelfTests(sample);
@@ -300,4 +313,47 @@ export async function startApp({ sample, server }) {
   window.NoteDiffEngine = NoteDiffEngine;
   window.DispatchRenderer = { isLrcShopEligible, formatLrcVectorCell, buildLrcShopHtml, buildUnassignedNocExceptionsHtml, buildAllShopsCombinedHtml };
   window.trailPlanner = { appState, flushNow, pollNow, syncNow, sync };
+}
+
+/** Shop Calls (tab 0): pick a call, commit units, mark a call done, lock in and send. */
+function setCalls(rec) { appState.shopCalls = trimCalls(Object.assign({}, appState.shopCalls, { [appState.anchorDate]: rec })); }
+async function copyHtml(btn, el) {
+  let ok = false;
+  try { if (navigator.clipboard && window.ClipboardItem) { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([el.innerHTML], { type: 'text/html' }), 'text/plain': new Blob([el.innerText], { type: 'text/plain' }) })]); ok = true; } } catch (_e) { ok = false; }
+  if (!ok) { const sel = window.getSelection(), r = document.createRange(); r.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(r); try { ok = document.execCommand('copy'); } catch (_e) { ok = false; } sel.removeAllRanges(); }
+  const t = btn.textContent; btn.textContent = ok ? 'Copied' : 'Select and press Ctrl+C'; setTimeout(() => { btn.textContent = t; }, 1500);
+}
+function wireShopCalls() {
+  const view = document.getElementById('callsView'); if (!view) return;
+  view.addEventListener('click', async (e) => {
+    const t = e.target;
+    const commit = t.closest('[data-call-commit]');
+    if (commit) {
+      e.stopPropagation();
+      const id = commit.getAttribute('data-call-commit'), cur = Object.assign({}, appState.unitOverrides[id] || {});
+      cur.confirmedAddressed = !cur.confirmedAddressed; appState.unitOverrides[id] = cur; appState.unitOverrides = StateVault.cleanOverrides(appState.unitOverrides);
+      recomputeAll(); return;
+    }
+    const done = t.closest('[data-call-done]');
+    if (done) {
+      const k = done.getAttribute('data-call-done'), rec = callsToday();
+      if (!rec.shops[k]) setCalls(markCall(rec, appState.anchorDate, k, { by: plannerName() || 'unknown', at: new Date().toISOString() }));
+      appState.callKey = done.getAttribute('data-call-next'); recomputeAll(); window.scrollTo({ top: view.getBoundingClientRect().top + window.scrollY - 220 }); return;
+    }
+    const undo = t.closest('[data-call-undo]');
+    if (undo) { setCalls(markCall(callsToday(), appState.anchorDate, undo.getAttribute('data-call-undo'), { done: false })); recomputeAll(); return; }
+    const key = t.closest('[data-call-key]');
+    if (key) { appState.callKey = key.getAttribute('data-call-key'); renderShopCalls(); return; }
+    if (t.closest('#callLockBtn')) {
+      await flushNow();   // log the latest commitments first, so the lock names who made them
+      const lock = lockCommitments({ units: appState.plannedUnits, commitments: appState.commitments, anchorDate: appState.anchorDate, fileName: appState.fileName, by: plannerName() || 'unknown', at: new Date().toISOString() });
+      if (lock) { setCalls(Object.assign({}, callsToday(), { date: appState.anchorDate, lock })); recomputeAll(); }
+      return;
+    }
+    if (t.closest('#callCopyHtmlBtn')) { copyHtml(t.closest('#callCopyHtmlBtn'), document.getElementById('callEmail')); return; }
+    if (t.closest('#callCopyToBtn')) { const b = t.closest('#callCopyToBtn'), mb = lockMailboxes(callsToday().lock, appState.shopConfigs); try { await navigator.clipboard.writeText(mb); } catch (_e) { /* shown below */ } const p = b.textContent; b.textContent = `Copied: ${mb}`; setTimeout(() => { b.textContent = p; }, 1500); return; }
+    if (t.closest('#callCsvBtn')) { triggerBlobDownload(`trail-only-locked-commitments-${appState.anchorDate}.csv`, buildLockCsvString(callsToday().lock, { units: appState.plannedUnits, anchorDate: appState.anchorDate }), 'text/csv;charset=utf-8'); return; }
+    const tr = t.closest('tr[data-unit-id]');
+    if (tr) openInspector(tr.getAttribute('data-unit-id'));
+  });
 }

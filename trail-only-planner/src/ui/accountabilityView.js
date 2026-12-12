@@ -10,8 +10,8 @@ import { unitHistory } from '../core/shared.js';
 import { sortedChecks, countOutcomes, trackRecord, missStreak, buildCommitCheckCsvString, CHECK_LABELS } from '../core/commitCheck.js';
 import { escapeHtml, humanActionLabel, humanCategoryLabel, formatStationDisplay, actionBadgeClass } from '../core/format.js';
 
-const KIND_BADGE = { COMMIT: 'badge-green', UNCOMMIT: 'badge-amber', QUICKFIX: 'badge-blue', QUICKFIX_UNDO: 'badge-amber', HOLD: 'badge-blue', HOLD_UNDO: 'badge-amber', SHOP: 'badge-blue', NOTE: '', CAPACITY: '', SETTING: '', REPORT: 'badge-dark', AUDIT: '', CHECK: 'badge-dark', CHECK_CLOSED: 'badge-green', CHECK_AT_SHOP: 'badge-blue', CHECK_MISSED: 'badge-red' };
-const KIND_LABEL = { COMMIT: 'Committed', UNCOMMIT: 'Withdrawn', QUICKFIX: 'Quick fix', QUICKFIX_UNDO: 'SAP hold', HOLD: 'Yard hold', HOLD_UNDO: 'Hold released', SHOP: 'Shop', NOTE: 'Note', CAPACITY: 'Capacity', SETTING: 'Setting', REPORT: 'Report', AUDIT: 'Audit', CHECK: 'Next-day check', CHECK_CLOSED: 'Check: closed', CHECK_AT_SHOP: 'Check: at shop', CHECK_MISSED: 'Check: missed' };
+const KIND_BADGE = { COMMIT: 'badge-green', UNCOMMIT: 'badge-amber', QUICKFIX: 'badge-blue', QUICKFIX_UNDO: 'badge-amber', HOLD: 'badge-blue', HOLD_UNDO: 'badge-amber', SHOP: 'badge-blue', NOTE: '', CAPACITY: '', SETTING: '', REPORT: 'badge-dark', AUDIT: '', CHECK: 'badge-dark', CHECK_CLOSED: 'badge-green', CHECK_AT_SHOP: 'badge-blue', CHECK_MISSED: 'badge-red', CHECK_IN_TRANSIT: 'badge-amber', CALL: 'badge-blue', CALL_UNDO: 'badge-amber', LOCK: 'badge-dark' };
+const KIND_LABEL = { COMMIT: 'Committed', UNCOMMIT: 'Withdrawn', QUICKFIX: 'Quick fix', QUICKFIX_UNDO: 'SAP hold', HOLD: 'Yard hold', HOLD_UNDO: 'Hold released', SHOP: 'Shop', NOTE: 'Note', CAPACITY: 'Capacity', SETTING: 'Setting', REPORT: 'Report', AUDIT: 'Audit', CHECK: 'Next-day check', CHECK_CLOSED: 'Check: closed', CHECK_AT_SHOP: 'Check: at shop', CHECK_MISSED: 'Check: missed', CHECK_IN_TRANSIT: 'Check: train late', CALL: 'Shop call', CALL_UNDO: 'Call reopened', LOCK: 'Locked in' };
 
 /** "Dec 11, 14:03" in the planner's time zone. */
 export function shortWhen(iso) {
@@ -71,7 +71,7 @@ export function buildCommitCheckCsv() {
   return buildCommitCheckCsvString(selectedChecks(), StateVault.formatAuditStamp(appState, appState.configHash));
 }
 
-const OUTCOME_BADGE = { CLOSED: 'badge-green', AT_SHOP: 'badge-blue', MISSED: 'badge-red' };
+const OUTCOME_BADGE = { CLOSED: 'badge-green', AT_SHOP: 'badge-blue', IN_TRANSIT: 'badge-amber', MISSED: 'badge-red' };
 const dayLabel = (iso) => { const d = new Date(`${iso}T12:00:00Z`); return isNaN(d) ? String(iso) : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); };
 const streakChip = (n) => (n > 0 ? ` <span class="badge badge-red" title="Scored missed on ${n} next-day check(s) in a row">Missed ${n} day${n > 1 ? 's' : ''} running</span>` : '');
 
@@ -104,10 +104,12 @@ function renderCommitCheck(person) {
     `<div class="audit-stat-box"><span class="audit-stat-label">Commitments Checked</span><span class="audit-stat-val">${n.total}</span><span class="muted" style="font-size:11px;">${person === 'ALL' ? 'All planners' : escapeHtml(person)}</span></div>` +
     `<div class="audit-stat-box"><span class="audit-stat-label">Closed</span><span class="audit-stat-val" style="color:var(--green-ink);">${n.CLOSED}</span><span class="muted" style="font-size:11px;">Gone from the next report</span></div>` +
     `<div class="audit-stat-box"><span class="audit-stat-label">At Shop, Not Closed</span><span class="audit-stat-val" style="color:var(--blue-ink);">${n.AT_SHOP}</span><span class="muted" style="font-size:11px;">At the committed shop</span></div>` +
+    `<div class="audit-stat-box"><span class="audit-stat-label">Train Not Arrived</span><span class="audit-stat-val" style="color:var(--amber-ink);">${n.IN_TRANSIT}</span><span class="muted" style="font-size:11px;">Late train: not counted</span></div>` +
     `<div class="audit-stat-box"><span class="audit-stat-label">Missed</span><span class="audit-stat-val" style="color:${n.MISSED ? 'var(--red-ink)' : 'var(--ink)'};">${n.MISSED}</span><span class="muted" style="font-size:11px;">Still on the report, not at the shop</span></div>` +
-    `<div class="audit-stat-box"><span class="audit-stat-label">Closed Rate</span><span class="audit-stat-val">${n.total ? n.closeRate + '%' : '—'}</span></div>`;
+    `<div class="audit-stat-box"><span class="audit-stat-label">Closed Rate</span><span class="audit-stat-val">${n.counted ? n.closeRate + '%' : '—'}</span></div>` +
+    `<div class="audit-stat-box"><span class="audit-stat-label">Compliance</span><span class="audit-stat-val">${n.counted ? n.compliance + '%' : '—'}</span><span class="muted" style="font-size:11px;">Closed or at shop, late trains left out</span></div>`;
 
-  const order = { MISSED: 0, AT_SHOP: 1, CLOSED: 2 };
+  const order = { MISSED: 0, IN_TRANSIT: 1, AT_SHOP: 2, CLOSED: 3 };
   results.sort((a, b) => String(b.check.toDate).localeCompare(String(a.check.toDate)) || (order[a.outcome] - order[b.outcome]) || (a.id < b.id ? -1 : 1));
   const onReport = new Set(appState.plannedUnits.map((u) => u.id));
   document.getElementById('accCheckBody').innerHTML = results.length ? results.map((r) => {
@@ -121,7 +123,7 @@ function renderCommitCheck(person) {
     return `<tr${link} class="${r.outcome === 'MISSED' ? 'acc-missed' : ''}"><td class="mono"><strong>${escapeHtml(r.id)}</strong>${when}</td><td>${who}</td><td><span class="badge ${OUTCOME_BADGE[r.outcome]}">${escapeHtml(CHECK_LABELS[r.outcome])}</span>${streakChip(streak)}</td><td>${plan}</td><td>${where}</td><td class="defect-cell">${r.note ? escapeHtml(r.note) : '<span class="muted">—</span>'}</td></tr>`;
   }).join('') : '<tr><td colspan="6" class="muted">No commitments by this planner in the selected check.</td></tr>';
 
-  document.getElementById('accTrackBody').innerHTML = trackRecord(list).map((p) => `<tr><td><strong>${escapeHtml(p.by)}</strong></td><td class="num">${p.total}</td><td class="num">${p.CLOSED}</td><td class="num">${p.AT_SHOP}</td><td class="num" style="${p.MISSED ? 'color:var(--red-ink);font-weight:700;' : ''}">${p.MISSED}</td><td class="num"><strong>${p.closeRate}%</strong></td></tr>`).join('');
+  document.getElementById('accTrackBody').innerHTML = trackRecord(list).map((p) => `<tr><td><strong>${escapeHtml(p.by)}</strong></td><td class="num">${p.total}</td><td class="num">${p.CLOSED}</td><td class="num">${p.AT_SHOP}</td><td class="num">${p.IN_TRANSIT}</td><td class="num" style="${p.MISSED ? 'color:var(--red-ink);font-weight:700;' : ''}">${p.MISSED}</td><td class="num"><strong>${p.closeRate}%</strong></td></tr>`).join('');
 }
 
 export function renderAccountability() {

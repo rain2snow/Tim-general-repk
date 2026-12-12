@@ -34,7 +34,16 @@
   </header>
 
   <main class="workspace">
-    <details class="shift-guide" open>
+    <details class="shift-guide" open data-rebuild-network>
+      <summary><span>Daily Shop-Call Workflow (4 Steps)</span><span class="muted" style="font-weight:500;font-size:11.5px;">Click to hide / show</span></summary>
+      <div class="shift-guide-steps">
+        <div class="shift-step-card"><span class="shift-step-num">1</span><div><strong style="color:var(--ink);">Load Today’s Report</strong><br>Drop the LMS <em>Trail Only Preformatted Report</em> below. Yesterday’s locked commitments are checked against it automatically.</div></div>
+        <div class="shift-step-card"><span class="shift-step-num">2</span><div><strong style="color:var(--ink);">Call Each Shop</strong><br>In <strong>0. Shop Calls</strong>, go shop by shop with motive power: what is at the shop, what is inbound, and what a shop truck can reach nearby. Commit the units you agree on.</div></div>
+        <div class="shift-step-card"><span class="shift-step-num">3</span><div><strong style="color:var(--ink);">Lock In &amp; Send</strong><br>After the last shop, <strong>Lock in &amp; send</strong> freezes the commitments and gives one summary email to copy to the shops.</div></div>
+        <div class="shift-step-card"><span class="shift-step-num">4</span><div><strong style="color:var(--ink);">Check the Next Day</strong><br>Load the next report: <strong>6. Accountability</strong> scores each locked unit closed, at shop or missed. Units still on a train that has not arrived are not counted.</div></div>
+      </div>
+    </details>
+    <details class="shift-guide" open data-legacy-only>
       <summary><span>How to Run Your 48–72h Shift Plan &amp; Next-Day Compliance Audit (4 Quick Steps)</span><span class="muted" style="font-weight:500;font-size:11.5px;">Click to hide / show</span></summary>
       <div class="shift-guide-steps">
         <div class="shift-step-card"><span class="shift-step-num">1</span><div><strong style="color:var(--ink);">Load Report &amp; Set Pit Carryover</strong><br>Drop today’s LMS <em>Trail Only Preformatted Report</em> (<code>.xlsx</code> or <code>.csv</code>) below, then click <strong>Adjust Pit Capacity</strong> to enter occupied pits carried over.</div></div>
@@ -100,6 +109,7 @@
     <section class="main-card">
       <div class="view-tabs-bar">
         <div class="view-tabs" role="tablist">
+          <button type="button" class="view-tab" data-view="calls" role="tab" aria-selected="false" data-rebuild-network>0. Shop Calls (<span id="shopCallProgress">0/10</span>)</button>
           <button type="button" class="view-tab active" data-view="explorer" role="tab" aria-selected="true">1. Locomotive Triage Workbench (<span id="explorerFilteredCount">0</span>)</button>
           <button type="button" class="view-tab" data-view="lrc" role="tab" aria-selected="false">2. Regional LRC Email Dispatch</button>
           <button type="button" class="view-tab" data-view="compliance" role="tab" aria-selected="false">3. Shift Compliance Auditor (<span id="complianceAuditCount">0</span>)</button>
@@ -110,6 +120,7 @@
         <div style="display:flex;align-items:center;gap:8px;padding:6px 0;"><span class="muted" id="activeFilterSummary">Showing all 112 locomotives</span><button type="button" class="btn btn-sm" id="quickResetViewBtn" style="display:none;">Show All 112</button></div>
       </div>
 
+      <div id="callsView" style="display:none;" data-rebuild-network></div>
       <div id="explorerView">
         <div class="filter-bar" id="explorerFilterBar">
           <input type="search" id="searchInput" class="search-input" placeholder="Search unit (CN2323), train (Q10251), yard/station, or defect keyword...">
@@ -210,7 +221,7 @@
           <div id="accCheckStrip" class="audit-summary-strip"></div>
           <div class="acc-check-grid">
             <div class="table-wrap"><table class="data-table interactive-rows" id="accCheckTable"><thead><tr><th>Unit ID</th><th>Committed By</th><th>Outcome</th><th>Committed Shop &amp; Action</th><th>On The Check Report</th><th>Shift Note</th></tr></thead><tbody id="accCheckBody"></tbody></table></div>
-            <div class="table-wrap"><table class="data-table" id="accTrackTable"><thead><tr><th>Planner</th><th class="num">Units</th><th class="num">Closed</th><th class="num">At Shop</th><th class="num">Missed</th><th class="num">Closed %</th></tr></thead><tbody id="accTrackBody"></tbody></table></div>
+            <div class="table-wrap"><table class="data-table" id="accTrackTable"><thead><tr><th>Planner</th><th class="num">Units</th><th class="num">Closed</th><th class="num">At Shop</th><th class="num" title="On a train that had not arrived: not counted">Late</th><th class="num">Missed</th><th class="num">Closed %</th></tr></thead><tbody id="accTrackBody"></tbody></table></div>
           </div>
         </div>
         <div class="acc-section-head"><strong>Commitments in force</strong><span class="muted" id="accCommitSub"></span></div>

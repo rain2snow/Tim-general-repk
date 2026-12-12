@@ -23,6 +23,8 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const shot = (name) => shots && page.screenshot({ path: path.join(shots, name) });
 await page.goto('file://' + path.join(root, 'dist/index.html'));
+await page.waitForFunction(() => document.getElementById('kpiTotalUnits').textContent !== '0');
+await page.click('.view-tab[data-view="explorer"]');
 await page.waitForFunction(() => document.getElementById('kpiTotalUnits').textContent === '112');
 
 // Waterloo

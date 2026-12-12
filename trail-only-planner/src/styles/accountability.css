@@ -29,3 +29,27 @@ tr.acc-missed td { background: var(--red-bg); }
 @media (max-width: 1100px) { .acc-check-grid { grid-template-columns: 1fr; } .acc-check-grid > .table-wrap + .table-wrap { border-left: none; border-top: 1px solid var(--border); } }
 #accTrackTable th, #accTrackTable td { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 #accCheckSelect { max-width: 380px; }
+
+/* Shop Calls (tab 0) */
+.call-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 0 12px; border-bottom: 1px solid var(--border); }
+.call-progress { margin-right: 8px; font-size: 13px; }
+.call-step { font: inherit; font-size: 12px; font-weight: 600; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface, #fff); color: inherit; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.call-step .call-step-n { font-weight: 400; font-size: 11px; opacity: .7; }
+.call-step.done { background: var(--green-bg); border-color: var(--green-border); color: var(--green-ink); }
+.call-step.active { outline: 2px solid var(--blue-ink); outline-offset: 1px; }
+.call-step.send { background: var(--blue-bg); border-color: var(--blue-border); color: var(--blue-ink); }
+.call-step.send.done { background: var(--green-bg); border-color: var(--green-border); color: var(--green-ink); }
+.call-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 0 6px; flex-wrap: wrap; }
+.call-title { font-size: 17px; font-weight: 700; }
+.call-caps { font-size: 12px; margin-top: 4px; }
+.call-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.call-section { margin-top: 14px; }
+.call-section-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 6px 0; }
+.call-empty { padding: 8px 2px 4px; font-size: 12.5px; }
+.call-table tr[data-unit-id] { cursor: pointer; }
+.call-table tr.call-committed td { background: var(--green-bg); }
+.call-warn { margin-top: 6px; color: var(--amber-ink); font-weight: 600; font-size: 12.5px; }
+.call-ok { margin-top: 6px; color: var(--green-ink); font-weight: 600; font-size: 12.5px; }
+.call-lock-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 0; }
+.call-email { border: 1px solid var(--border); padding: 14px; background: #fff; }
+.link-btn { font: inherit; background: none; border: none; padding: 0; color: var(--blue-ink); text-decoration: underline; cursor: pointer; }

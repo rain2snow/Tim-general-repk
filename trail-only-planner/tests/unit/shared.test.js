@@ -9,7 +9,7 @@ describe('shared state', () => {
   it('round-trips the app state', () => {
     const st = app({ unitOverrides: { CN1: { confirmedAddressed: true } }, previousPlan: { anchorDate: '2026-12-01', plannedUnits: [] } });
     const back = fromShared(toShared(st));
-    expect(back).toEqual({ fileName: 'r.xlsx', rawRows: st.rawRows, anchorDate: '2026-12-02', winterPriorityActive: true, shopConfigs: st.shopConfigs, unitOverrides: st.unitOverrides, previousPlan: st.previousPlan, commitmentChecks: {}, previousReport: null });
+    expect(back).toEqual({ fileName: 'r.xlsx', rawRows: st.rawRows, anchorDate: '2026-12-02', winterPriorityActive: true, shopConfigs: st.shopConfigs, unitOverrides: st.unitOverrides, previousPlan: st.previousPlan, commitmentChecks: {}, shopCalls: {}, previousReport: null });
   });
   it('diffs one op per changed key and applies idempotently', () => {
     const a = toShared(app()), b = toShared(app({ unitOverrides: { CN1: { confirmedAddressed: true } }, winterPriorityActive: false }));
@@ -73,5 +73,5 @@ describe('accountability log', () => {
     expect(mergeLogs(a, b).map((e) => e.id)).toEqual(['y', 'x', 'z']);
     expect(mergeLogs(a, b, 2).map((e) => e.id)).toEqual(['x', 'z']);
   });
-  it('an empty state has every collection', () => expect(Object.keys(emptyShared())).toEqual(['report', 'settings', 'shops', 'overrides', 'audit', 'checks']));
+  it('an empty state has every collection', () => expect(Object.keys(emptyShared())).toEqual(['report', 'settings', 'shops', 'overrides', 'audit', 'checks', 'calls']));
 });

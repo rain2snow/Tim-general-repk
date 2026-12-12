@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "npm run build && node tests/e2e/parity.mjs && node tests/e2e/accountability.mjs && node tests/e2e/shared.mjs && node tests/e2e/network.mjs"
+    "test:e2e": "npm run build && node tests/e2e/parity.mjs && node tests/e2e/accountability.mjs && node tests/e2e/shared.mjs && node tests/e2e/network.mjs && node tests/e2e/calls.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.2",

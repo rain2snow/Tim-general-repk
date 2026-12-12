@@ -34,6 +34,7 @@ async function planner(name) {
   page.on('request', (r) => { if (/\/api\//.test(r.url())) page.apiCalls.push(`${r.method()} ${new URL(r.url()).pathname}`); });
   await page.goto(pages.origin);
   await page.waitForFunction(() => document.getElementById('kpiTotalUnits').textContent !== '0');
+  await page.click('.view-tab[data-view="explorer"]');
   return page;
 }
 const sync = async (p) => { await p.evaluate(() => window.trailPlanner.flushNow()); await p.click('#syncBtn'); await p.waitForFunction(() => !document.getElementById('syncBtn').disabled && !/Syncing/.test(document.getElementById('syncBadge').textContent)); await p.waitForTimeout(100); };
