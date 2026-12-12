@@ -193,3 +193,9 @@ tests/      unit (Vitest) and e2e (Playwright: parity, accountability incl. the 
 
 The Regional LRC Email Dispatch tab also has **Download Rich HTML (.html)** next to the 1-click copy (rebuild network only;
 `richHtmlDocument` in `core/exports.js` wraps the email body as a standalone page).
+
+## Version number
+
+Every build stamps the header version as `v1.5.<build>` (`vite.config.js`, `build-stamp` plugin). The build number is
+the git commit count, so each Cloudflare push gets a higher number; on a shallow clone it falls back to the UTC build
+time (`YYMMDDHHmm`). Hover the version to see the commit and build time.
