@@ -1,0 +1,201 @@
+# Trail-Only Locomotive Shop Planner
+
+Visibility and accountability for trail-only locomotive defects: which units can be fixed in the next
+48–72 h, at which shop, who has committed to address each one, and whether it actually got done.
+
+This is a modular rebuild of the single-file planner made in Gemini (PROJECT.md v1.4), kept unchanged in
+[`reference/trail-only-planner.original.html`](reference/trail-only-planner.original.html). It is built
+the same way as the locomotive dispatch console (`../locomotive-dispatch`): Vite, plain JS modules split
+into `src/core` (pure logic, runs in Node) and `src/ui` (DOM), one self-contained `dist/index.html`, and
+Cloudflare Pages Functions for the login and the shared state.
+
+## Quick start
+
+```bash
+npm install
+npm run dev        # local dev server (no shared state: saved in the browser)
+npm run build      # -> dist/index.html (single file, opens from disk or by email)
+npm test           # unit tests, incl. the 21 self-tests of the v1.4 spec, pinned to UTC
+npm run test:e2e   # builds, then parity with the original, accountability, hosted two-planner sync
+```
+
+The e2e scripts use Playwright's Chromium (Edge on Windows). `E2E_CHANNEL` or `E2E_EXECUTABLE`
+(a Chromium binary) override it. Each script takes an optional screenshot folder:
+`node tests/e2e/accountability.mjs shots/`.
+
+## What it does (unchanged from v1.4)
+
+1. **Triage Workbench**: every unit on the LMS *Trail Only Preformatted Report* (.xlsx or .csv, strict
+   17-column schema), deduplicated, tiered T1–T6, given a planner decision and a pit slot at one of the
+   10 shops; 8 KPI cards, 7 multi-select filters, inline ✓ Commit / quick-fix / yard-hold buttons.
+2. **Regional LRC Email Dispatch**: day-first Outlook tables per shop mailbox, copy as rich HTML, CSV.
+3. **Shift Compliance Auditor**: yesterday's allocated units scored Closed / Staged / Escaped.
+4. **Linepoint Shop Truck**: T5/T6 units a mobile truck can fix.
+5. **Compare 2 Reports**: notes newly generated, closed and still open.
+Plus pit capacity / carryover, the hash-stamped `.json` shift handoff, and **Verify Rules (21/21)**.
+
+## What the rebuild adds: accountability
+
+* **Who is planning?** On first open each browser asks for the planner's name (header chip to change it).
+* **Every change is logged** with name and time: commitments and withdrawals, quick-fix confirmations,
+  yard holds, manual shop, notes, pit capacity, shift date, winter priority, report loads, audit baseline.
+* **"Committed by"** shows on the triage and shop-truck rows (`✓ Committed · Dana · Dec 11, 14:03`) and in
+  the LRC email (`[COMMITTED — Dana]`), so a shop knows whom to call.
+* **6. Audit** tab: commitments in force with owner, age and today's status (open, at the target
+  shop, or *cleared from the report*, i.e. addressed); **priority units without an owner** (FRA overdue, or a
+  pit slot today/tomorrow, not committed) with a one-click commit; per-planner summary and filter; the
+  searchable activity log; CSV export.
+* **Inspector** shows the unit's accountability history.
+* **LRC emails leave out empty sections**: a Section A / B / C (or a NOC exceptions day) with no units is not
+  printed, instead of a "None scheduled" table. The day banner still shows its unit count. Self-test AT-14 checks this.
+* **5. Compare 2 Reports** also counts **unique locomotives** with new notes (and how many are new to the
+  report) and with closed notes (and how many cleared off the report): one locomotive can carry several notes.
+  When a later day's report is loaded, Compare fills itself in: **File A = the report it replaced, File B = the
+  new one** ("Auto: previous report vs today"). Picking files by hand overrides it; **Previous vs Today** brings it
+  back. The previous report is kept (localStorage, and shared as `report.previous` on the hosted site).
+* **Nothing is lost on reload**: report, commitments, caps and the log are kept in localStorage
+  (the original reset on every reload).
+
+Commitments live on the unit, so they carry over when the next day's report is loaded; a committed unit
+that is no longer on the report shows as addressed until someone releases it.
+
+### Next-day commitment check
+
+When a report dated a later day than the current one is loaded (drop zone or file picker), every
+locomotive committed on the outgoing report is scored against the new one (`src/core/commitCheck.js`):
+
+| Outcome | Meaning |
+|---|---|
+| **Closed** | no longer on the trail-only report (the defect was closed in SAP-PM) |
+| **At shop, not closed yet** | still on the report, but at the shop it was committed to (direct, or metro hub when transfer is on) |
+| **Missed** | still on the report and not at that shop |
+
+* The check is kept per new report date (newest 30), shared with every planner on the hosted site, and
+  runs once per report date: re-loading the same day's report does not score it again.
+* **6. Audit → Next-day check**: the latest check (or any earlier one, or all of them) with
+  closed / at shop / missed counts and closed rate, a row per unit (who committed, when, the committed shop
+  and where it is now), and each planner's **track record**. The planner filter applies.
+* The tab shows a red **"N missed"** flag; a missed commitment stays in force and shows
+  **"Missed N days running"** until it is closed or released.
+* The activity log gets one summary line and a line per unit (**Check: closed / at shop / missed**), which
+  also show in the Inspector history. **Export Check (.csv)** exports the selected check(s).
+* The committer and time come from the log; a commitment made before logging started shows as *Not recorded*.
+
+## What the rebuild adds: shop network
+
+* **Waterloo (WRL, Bryant shop, Waterloo IA)** is an 11th target shop: in the capacity table, shop filter,
+  Inspector override and LRC tabs, and `WATERLOO IA` counts as at the shop. Its mailbox (`WATERLOO-LRC`),
+  50/50 caps, no LVVR and no metro transfer are **placeholders**: edit them under Adjust Pit Capacity.
+* **Nearest repair location**: a unit the rules leave with no shop (line point units, untagged trains to
+  non-shop stations) is given the closest shop, marked **≈ nearest** in the triage (hover for why) and
+  explained in the Inspector. Distance is straight-line km from the train destination (on a train) or the
+  present location, using station coordinates from the dispatch console. A station not in that table uses
+  a rough point for its state / province, then the LMS subregion's shop. The mapping takes no pit slot and
+  does not change the action. Exception units that were on the NOC tab now go to that shop's email.
+  (`src/core/nearestShop.js`; `scripts/build-station-geo.mjs` regenerates `src/core/stationGeo.js`.)
+* **Manual shop override** also offers **MP — Motive Power handles it** (no shop; action "Motive Power to
+  Handle", listed on the NOC / MP exceptions email and under Motive Power in the lock summary) and **Not
+  assigned — no shop** (no shop, no nearest mapping, action "Not Assigned (Planner)").
+* **WCT + KIR** share one LRC tab and email ("WoodcrestLRC + Kirk_Yard_Service_pit"): both shop blocks, both
+  mailboxes in Copy "To:", and the CSV export covers both (`LRC_GROUPS` in `constants.js`).
+* The parity e2e sets `globalThis.__TRAIL_LEGACY_NETWORK__` to compare against the original 10-shop planner;
+  `tests/e2e/network.mjs` covers the additions.
+
+## What the rebuild adds: shop calls, lock and next-day check
+
+The app opens on **0. Shop Calls**, the orchestrator's daily routine with motive power and the shops:
+
+1. Load today's report. Yesterday's locked commitments are checked against it automatically.
+2. **Call each shop** (WCT + KIR are one call). Each call lists what is **at the shop now**, what is
+   **inbound by train** (soonest first) and the **line point units nearby** that a shop truck could reach
+   (shop-truck work first, nearest first, with straight-line km). Commit units from the list; a row opens
+   the Inspector for notes. **Mark call done ▸** moves to the next shop; the chips show progress and
+   committed / total per shop.
+3. **Lock in & send** freezes the commitments (shared collection `calls`, keyed by report date) and shows
+   one summary email: boxes at the top for planned today / tomorrow / day +2 and later / Motive Power / total,
+   then one block per shop (with its today / tomorrow split) and a **Motive Power** section listing every unit
+   whose manual shop override is MP (`lock.mp`, committed or not). Buttons: Copy rich HTML (paste formatted into Outlook), Download rich HTML (.html, with the To: line), Copy "To:" (shop
+   mailboxes plus NOC-MP-DESK when MP has units), **Export email (.eml)** (opens in Outlook as an unsent
+   message with To, Subject and the HTML body) and CSV (MP units included). A commitment changed after the
+   lock is flagged until you re-lock.
+4. When the next report loads, **6. Audit → Next-day check** scores the locked list (or the
+   commitments in force when nothing was locked): closed, at shop, **train not arrived (late, not counted)**
+   or missed. Closed rate and compliance leave late trains out, and a late train does not extend a
+   "missed N days running" streak. The Shift Compliance Auditor (tab 3) treats a unit still on a train to
+   its planned shop the same way.
+
+Code: `src/core/shopCalls.js` (pure), `src/ui/shopCallView.js`; `tests/e2e/calls.mjs` walks the whole day.
+
+## Hosting on Cloudflare Pages (same as the dispatch console)
+
+Create a second Pages project from this repository:
+
+| Setting | Value |
+|---|---|
+| Root directory | `trail-only-planner` |
+| Build command | `npm run build` |
+| Build output | `dist` |
+| Variables | `AUTH_USER`, `AUTH_PASS` (the login, as for the dispatch console) |
+| KV binding | `TRAIL_KV` → a new KV namespace (Storage & Databases → KV) |
+
+Pages picks up `functions/` automatically:
+
+* `functions/_middleware.js`: HTTP Basic Auth on the whole site (refuses everything if the variables are unset).
+* `functions/api/state.js`: the shared plan. `GET` → `{ rev, state }` (`?since=rev` → 204 when unchanged);
+  `PATCH { by, ops, entries }` applies per-key ops (`src/core/shared.js`) and writes the log entries.
+  KV keys: `state`, and one `log:<ISO time>:<rev>:<id>` per change.
+* `functions/api/activity.js`: `GET ?from&to` (UTC days, default last 14) → the log, oldest first.
+
+Shared: the loaded report, shift date, winter priority, pit capacity, every unit override (commitments,
+notes, holds, manual shop, quick fixes) and the audit baseline. Per browser: filters, open tab, LRC email
+toggles. **Nothing is sent or fetched automatically** (it used up the Workers KV free limits): opening the
+page reads `api/state` once, and after that changes wait in the browser (kept across reloads) until the
+planner presses **⇅ Sync (N)** in the header, which sends them and brings in the other planners' changes and
+the log since the last sync. The badge shows "N changes not synced". Edits to different units
+merge; KV has no compare-and-swap, so two edits to the same unit in the same instant keep the later one.
+Without the KV binding the API answers 503 and the planner works on its own (saved in the browser).
+Opened from disk, everything is saved in that browser only.
+
+Free plan budget: each change costs 2 KV writes (state + log), so about 500 changes a day.
+
+## Layout
+
+```
+data/sample-2026-12-02.json   built-in Dec 02 report (.xlsx base64 + .csv) used by the sample and self-tests
+src/core/   constants, xml (xlsx reader), ingest (M1), canonicalize (M2), classify (M3), allocate (M4),
+            vault (M5), compliance (M7), noteDiff (M8), filters, format, lrcHtml, exports, selfTests,
+            shared (shared state + log), accountability, commitCheck (next-day check)
+src/ui/     app (composition root), state, triage, dashboard, inspector, lrcView, complianceView,
+            shopTruckView, compareView, modal, selfTestDrawer, accountabilityView, identity,
+            persist (localStorage), sharedState (save / sync / log)
+functions/  Pages Functions
+tests/      unit (Vitest) and e2e (Playwright: parity, accountability incl. the next-day check, shared)
+```
+
+## Verification
+
+* `tests/unit/selfTests.test.js` runs AT-01..AT-21 in Node. **AT-05 was failing in the original** (it
+  compared slot ranks in report order, CN2986 #2 before CN3066 #1); the rebuild sorts by rank, so 21/21 pass.
+* `tests/e2e/parity.mjs` drives the original and the rebuild side by side (KPI cards, filters, sort,
+  inline buttons, Inspector, capacity, every LRC email, a next-day report, the audit, the note diff and all
+  exports) and compares the HTML: 200 checks. The only normalised differences are the "committed by" texts.
+* The .xlsx reader no longer needs the browser's DOMParser (`src/core/xml.js`), so ingest runs in Node too.
+
+## Storage keys (localStorage)
+
+| Key | Contents |
+|---|---|
+| `trail-planner.planner.v1` | the planner's name |
+| `trail-planner.plan.v1` | report rows, shift date, winter priority, caps, overrides, audit baseline, next-day checks, LRC toggles |
+| `trail-planner.activity.v1` | accountability log (last 5,000 entries) |
+| `trail-planner.sync-base.v1` | hosted: last synced server state, so unsent changes survive a reload |
+| `trail-planner.outbox.v1` | hosted: log entries not yet sent |
+
+The Regional LRC Email Dispatch tab also has **Download Rich HTML (.html)** next to the 1-click copy (rebuild network only;
+`richHtmlDocument` in `core/exports.js` wraps the email body as a standalone page).
+
+## Version number
+
+Every build stamps the header version as `v1.5.<build>` (`vite.config.js`, `build-stamp` plugin). The build number is
+the git commit count, so each Cloudflare push gets a higher number; on a shallow clone it falls back to the UTC build
+time (`YYMMDDHHmm`). Hover the version to see the commit and build time.

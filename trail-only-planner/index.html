@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trail-Only Locomotive Shop Planner</title>
+</head>
+<body>
+  <header class="top-command-bar">
+    <div class="top-bar-inner">
+      <div class="brand-block">
+        <span class="brand-mark">CN NOC / MP</span>
+        <div>
+          <h1 class="brand-title">Trail-Only Locomotive Shop Planner <span id="appVersion" style="font-weight:400;opacity:0.75;">v1.4</span></h1>
+          <div class="brand-sub">48–72h Opportunistic Shop &amp; Service-Track Shift Workbench · Multi-Select Triage &amp; ETA Window Filters</div>
+        </div>
+      </div>
+      <div class="command-controls">
+        <button type="button" class="btn btn-dark planner-chip" id="plannerChip" title="Your name goes on every commitment and change you make">Planner: <span id="plannerName">—</span></button>
+        <span id="syncBadge" class="sync-badge" title="Where your changes are kept"></span>
+        <div class="cmd-group" title="Planning shift reference date"><label for="anchorDateInput">Shift Date:</label><input type="date" id="anchorDateInput" class="cmd-date-input" value="2026-12-02"></div>
+        <div class="cmd-group" title="Prioritizes cab heaters, defrosters, windshields, wipers &amp; horns"><input type="checkbox" id="winterPriorityToggle" checked><label for="winterPriorityToggle">Winter Cab Priority</label></div>
+        <button type="button" class="btn btn-dark" id="toggleCapacityBtn">Adjust Pit Capacity</button>
+        <button type="button" class="btn btn-dark" id="openStateModalBtn">Shift Handoff (.json)</button>
+        <button type="button" class="btn btn-dark" id="auditPrevPlanTopBtn">Audit Prev Plan</button>
+        <button type="button" class="btn btn-dark" id="exportCsvBtn">Export Worklist (.csv)</button>
+        <button type="button" class="btn btn-dark" id="resetBaselineBtn">Reset Shift</button>
+        <span class="cmd-divider" aria-hidden="true"></span>
+        <span id="configHashBadge" class="hash-badge">#--------</span>
+        <span id="recomputePerfBadge" class="perf-pill">0.0 ms</span>
+        <button type="button" class="btn btn-dark btn-sm" id="runSelfTestsBtn">Verify Rules (21/21)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <details class="shift-guide" open data-rebuild-network>
+      <summary><span>Daily Shop-Call Workflow (4 Steps)</span><span class="muted" style="font-weight:500;font-size:11.5px;">Click to hide / show</span></summary>
+      <div class="shift-guide-steps">
+        <div class="shift-step-card"><span class="shift-step-num">1</span><div><strong style="color:var(--ink);">Load Today’s Report</strong><br>Drop the LMS <em>Trail Only Preformatted Report</em> below. Yesterday’s locked commitments are checked against it automatically.</div></div>
+        <div class="shift-step-card"><span class="shift-step-num">2</span><div><strong style="color:var(--ink);">Call Each Shop</strong><br>In <strong>0. Shop Calls</strong>, go shop by shop with motive power: what is at the shop, what is inbound, and what a shop truck can reach nearby. Commit the units you agree on.</div></div>
+        <div class="shift-step-card"><span class="shift-step-num">3</span><div><strong style="color:var(--ink);">Lock In &amp; Send</strong><br>After the last shop, <strong>Lock in &amp; send</strong> freezes the commitments and gives one summary email to copy to the shops.</div></div>
+        <div class="shift-step-card"><span class="shift-step-num">4</span><div><strong style="color:var(--ink);">Check the Next Day</strong><br>Load the next report: <strong>6. Audit</strong> scores each locked unit closed, at shop or missed. Units still on a train that has not arrived are not counted.</div></div>
+      </div>
+    </details>
+    <details class="shift-guide" open data-legacy-only>
+      <summary><span>How to Run Your 48–72h Shift Plan &amp; Next-Day Compliance Audit (4 Quick Steps)</span><span class="muted" style="font-weight:500;font-size:11.5px;">Click to hide / show</span></summary>
+      <div class="shift-guide-steps">
+        <div class="shift-step-card"><span class="shift-step-num">1</span><div><strong style="color:var(--ink);">Load Report &amp; Set Pit Carryover</strong><br>Drop today’s LMS <em>Trail Only Preformatted Report</em> (<code>.xlsx</code> or <code>.csv</code>) below, then click <strong>Adjust Pit Capacity</strong> to enter occupied pits carried over.</div></div>
+        <div class="shift-step-card"><span class="shift-step-num">2</span><div><strong style="color:var(--ink);">Filter with Multi-Select Workbench</strong><br>Click any KPI card or combine multiple selections across <strong>ETA Window</strong>, Situation, Target Shop, Fleet Type, Work Type, Decision, and Commitment.</div></div>
+        <div class="shift-step-card"><span class="shift-step-num">3</span><div><strong style="color:var(--ink);">Send Day-First Regional LRC Emails</strong><br>Switch to <strong>2. Regional LRC Email Dispatch</strong>, tailor Horizon &amp; Work-Pool toggles, and click <strong>1-Click Copy Rich HTML Table</strong>.</div></div>
+        <div class="shift-step-card"><span class="shift-step-num">4</span><div><strong style="color:var(--ink);">Audit Previous Shift Execution</strong><br>Click <strong>Audit Prev Plan</strong> (or drop today’s LMS export while holding yesterday’s plan) to score Closed, Staged, and Escaped units in <strong>3. Shift Compliance Auditor</strong>.</div></div>
+      </div>
+    </details>
+
+    <section class="ingest-strip" aria-label="Report Ingestion">
+      <div class="dropzone" id="fileDropzone" tabindex="0" role="button" aria-label="Upload Trail Only Preformatted Report .xlsx or .csv">
+        <input type="file" id="reportFileInput" accept=".xlsx,.csv" style="display:none;">
+        <input type="file" id="prevPlanFileInput" accept=".json,application/json" style="display:none;">
+        <div>
+          <div class="dropzone-label"><strong>Upload Today’s Trail-Only Report (.xlsx or .csv)</strong> — drag file here or click to browse</div>
+          <div class="dropzone-sub">Runs 100% offline in browser · Auto-audits yesterday’s plan when ingesting next-day LMS export</div>
+        </div>
+      </div>
+      <div class="source-meta">
+        <span>Loaded Report:</span>
+        <span class="source-file-pill" id="activeDatasetLabel">Dec 02 2026 Baseline Ready</span>
+        <span class="badge badge-amber" id="outdatedFileBadge" style="display:none;">Outdated File</span>
+        <span class="badge badge-amber" id="auditGapBadge" style="display:none;">Audit Gap</span>
+        <button type="button" class="btn btn-sm" id="loadBuiltinSampleBtn">Reload Dec 02 Sample</button>
+      </div>
+    </section>
+
+    <div id="outdatedFileBanner" class="warn-banner" role="status"><div id="outdatedFileBannerText"></div><button type="button" class="btn btn-sm" id="dismissOutdatedBtn">Dismiss</button></div>
+    <div id="errorBanner" class="error-banner" role="alert"><div id="errorBannerText"></div><button type="button" class="btn btn-sm" id="dismissErrorBtn">Dismiss</button></div>
+
+    <section id="selfTestDrawer" class="panel-drawer" aria-label="Automated Verification Suite">
+      <div class="panel-header">
+        <div><h2 class="panel-title" id="selfTestTitle">Mandatory Automated Self-Test Suite (AT-01..AT-15b + AT-17..AT-21 — 21/21)</h2><div class="panel-sub">Executes non-destructively against raw binary Dec 02 2026 .xlsx (0x504B0304), .csv baseline, compliance, dispatch, note-diff &amp; multi-select filter rules</div></div>
+        <div style="display:flex;gap:8px;align-items:center;"><button type="button" class="btn btn-sm btn-primary" id="rerunTestsBtn">Re-run 21/21 Suite</button><button type="button" class="btn btn-sm" id="closeSelfTestBtn">Close</button></div>
+      </div>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Test ID</th><th>Guardrail Verified</th><th>Scenario</th><th>Measured Proof &amp; Assertion Detail</th><th>Status</th></tr></thead><tbody id="selfTestBody"></tbody></table></div>
+    </section>
+
+    <section id="capacityDrawer" class="panel-drawer" aria-label="Shop Capacity and Carryover Configuration">
+      <div class="panel-header">
+        <div><h2 class="panel-title">Shop Capacity &amp; Shift Pit Carryover Matrix (48–72h Window)</h2><div class="panel-sub">Available Slots = Daily Cap minus Carryover Occupied. Changes update the entire shift plan immediately.</div></div>
+        <div style="display:flex;gap:8px;align-items:center;"><button type="button" class="btn btn-sm" id="resetShopMatrixBtn">Restore Default Caps</button><button type="button" class="btn btn-sm" id="closeCapacityBtn">Done / Collapse</button></div>
+      </div>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Shop</th><th>Facility Name</th><th>LRC Mailbox</th><th>Service Pit Cap</th><th>Occupied Carryover</th><th class="num">Open Svc Slots</th><th>Heavy Bay Cap</th><th>Occupied Carryover</th><th class="num">Open Heavy Bays</th><th>LVVR Capable</th><th>Metro Hub Transfer</th></tr></thead><tbody id="capacityTableBody"></tbody></table></div>
+    </section>
+
+    <section class="kpi-grid" aria-label="Executive Operational KPIs">
+      <button type="button" class="kpi-card active" data-kpi="ALL"><span class="kpi-label">All Trail-Only Units</span><div class="kpi-value-row"><span class="kpi-value" id="kpiTotalUnits">0</span><span class="badge" id="kpiDedupInfo">0 raw rows</span></div><span class="kpi-foot">Click to show full 112-unit fleet list</span></button>
+      <button type="button" class="kpi-card" data-kpi="OPP_0_1D"><span class="kpi-label">Fix Opportunity (Today &amp; Tomorrow)</span><div class="kpi-value-row"><span class="kpi-value" id="kpiOpp01d">0</span><span class="badge badge-blue" id="kpiOpp01dSub">Today:0 · +1d:0</span></div><span class="kpi-foot">Allocated shop/pit slot in 0–1d window</span></button>
+      <button type="button" class="kpi-card" data-kpi="T1_T3"><span class="kpi-label">Shop Yard &amp; Inbound (T1–T3)</span><div class="kpi-value-row"><span class="kpi-value" id="kpiT1T3">0</span><span class="badge badge-green" id="kpiT1T3Sub">T1:0 · T2:0 · T3:0</span></div><span class="kpi-foot">At a shop now or arriving on scheduled train</span></button>
+      <button type="button" class="kpi-card" data-kpi="ESCAPE_MISMATCH"><span class="kpi-label">Outbound Escapes &amp; Stale Tags</span><div class="kpi-value-row"><span class="kpi-value warn" id="kpiEscapeMismatch">0</span><span class="badge badge-amber" id="kpiEscapeSub">T2:0 · T3B:0</span></div><span class="kpi-foot">Departing a shop yard (T2) or wrong shop tag</span></button>
+      <button type="button" class="kpi-card" data-kpi="FRA_OVERDUE"><span class="kpi-label">FRA Overdue (Action Required)</span><div class="kpi-value-row"><span class="kpi-value danger" id="kpiFraOverdue">0</span><span class="badge badge-red" id="kpiNonFraSub">0 Non-FRA</span></div><span class="kpi-foot">Hard regulatory overdue — coordinate intercept</span></button>
+      <button type="button" class="kpi-card" data-kpi="TRUNCATION_HOLD"><span class="kpi-label">Check SAP Long Text (-MORE)</span><div class="kpi-value-row"><span class="kpi-value warn" id="kpiTruncHold">0</span><span class="badge badge-amber" id="kpiTruncTotalSub">0 w/ -MORE</span></div><span class="kpi-foot">Held until SAP-PM full defect text is verified</span></button>
+      <button type="button" class="kpi-card" data-kpi="SLOT_DEFERRED"><span class="kpi-label">Deferred (Shop Pit Full)</span><div class="kpi-value-row"><span class="kpi-value warn" id="kpiSlotDeferred">0</span><span class="badge" id="kpiCapMismatchSub">0 Cap Mismatch</span></div><span class="kpi-foot">Exceeds open 48–72h shop pit capacity</span></button>
+      <button type="button" class="kpi-card" data-kpi="COMPLIANCE" id="kpiComplianceCard"><span class="kpi-label">Shift Compliance</span><div class="kpi-value-row"><span class="kpi-value" id="kpiComplianceVal">—</span><span class="badge badge-green" id="kpiComplianceSub">No Prev Plan</span></div><span class="kpi-foot" id="kpiComplianceFoot">Load Previous Plan (.json) to Audit</span></button>
+    </section>
+
+    <section class="shop-strip-card" aria-label="Network Shop Pit Utilization">
+      <div class="shop-strip-head"><div><strong style="font-size:12.5px;">Network Shop Pit Availability (48–72h Window)</strong><span class="muted" style="font-size:11.5px;margin-left:6px;">Click shops to multi-toggle filter · Amber bar = pit full</span></div><button type="button" class="btn btn-sm" id="stripOpenCapBtn">Edit Carryover &amp; Pit Caps</button></div>
+      <div class="shop-strip-grid" id="shopOverviewGrid"></div>
+    </section>
+
+    <section class="main-card">
+      <div class="view-tabs-bar">
+        <div class="view-tabs" role="tablist">
+          <button type="button" class="view-tab" data-view="calls" role="tab" aria-selected="false" data-rebuild-network>0. Shop Calls (<span id="shopCallProgress">0/10</span>)</button>
+          <button type="button" class="view-tab active" data-view="explorer" role="tab" aria-selected="true">1. Locomotive Triage Workbench (<span id="explorerFilteredCount">0</span>)</button>
+          <button type="button" class="view-tab" data-view="lrc" role="tab" aria-selected="false">2. Regional LRC Email Dispatch</button>
+          <button type="button" class="view-tab" data-view="compliance" role="tab" aria-selected="false">3. Shift Compliance Auditor (<span id="complianceAuditCount">0</span>)</button>
+          <button type="button" class="view-tab" data-view="shoptruck" role="tab" aria-selected="false">4. Linepoint Shop Truck (<span id="shopTruckCount">0</span>)</button>
+          <button type="button" class="view-tab" data-view="compare" role="tab" aria-selected="false">5. Compare 2 Reports (<span id="compareChangesCount">0</span>)</button>
+          <button type="button" class="view-tab" data-view="accountability" role="tab" aria-selected="false">6. Audit (<span id="accountabilityCount">0</span>)<span id="accountabilityMissed" class="tab-alert" style="display:none;"></span></button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:6px 0;"><span class="muted" id="activeFilterSummary">Showing all 112 locomotives</span><button type="button" class="btn btn-sm" id="quickResetViewBtn" style="display:none;">Show All 112</button></div>
+      </div>
+
+      <div id="callsView" style="display:none;" data-rebuild-network></div>
+      <div id="explorerView">
+        <div class="filter-bar" id="explorerFilterBar">
+          <input type="search" id="searchInput" class="search-input" placeholder="Search unit (CN2323), train (Q10251), yard/station, or defect keyword...">
+          <div class="ms-dropdown" data-ms="etaFilter" id="ms-etaFilter"></div>
+          <div class="ms-dropdown" data-ms="tierFilter" id="ms-tierFilter"></div>
+          <div class="ms-dropdown" data-ms="shopFilter" id="ms-shopFilter"></div>
+          <div class="ms-dropdown" data-ms="locoTypeFilter" id="ms-locoTypeFilter"></div>
+          <div class="ms-dropdown" data-ms="categoryFilter" id="ms-categoryFilter"></div>
+          <div class="ms-dropdown" data-ms="actionFilter" id="ms-actionFilter"></div>
+          <div class="ms-dropdown" data-ms="confirmFilter" id="ms-confirmFilter"></div>
+          <button type="button" class="btn btn-sm" id="clearFiltersBtn">Reset Filters</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table interactive-rows" id="triageTable">
+            <thead><tr><th class="sortable" data-sort="id">Unit ID ↕</th><th class="sortable" data-sort="locoType">Type ↕</th><th class="sortable" data-sort="tier">Triage Tier ↕</th><th class="sortable" data-sort="targetShop">Target Shop ↕</th><th class="sortable" data-sort="action">Planner Action ↕</th><th class="sortable" data-sort="repairCategory">Repair Category ↕</th><th class="sortable num" data-sort="trailOnlyHours">T/O Hrs ↕</th><th class="sortable" data-sort="canonPresent">Location &amp; TrainVector ↕</th><th class="sortable" data-sort="etaOffsetDays">ETA / Window ↕</th><th>Defect Notification &amp; Compliance</th></tr></thead>
+            <tbody id="triageTableBody"></tbody>
+          </table>
+        </div>
+        <div id="triageEmptyState" class="empty-state" style="display:none;"></div>
+      </div>
+
+      <div id="lrcView" style="display:none;">
+        <div class="lrc-shop-tabs" id="lrcShopTabs"></div>
+        <div class="lrc-toolbar">
+          <div><strong id="lrcHeaderTitle">SYM-LRC — Winnipeg Symington</strong><div class="muted" id="lrcHeaderSub">Day-First Service-Track, Heavy Bay &amp; NOC Exception Worklist</div></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"><button type="button" class="btn" id="copyMailboxBtn">Copy "To:" Mailbox (SYM-LRC)</button><button type="button" class="btn" id="exportShopInstrCsvBtn">Export SYM Instructions (.csv)</button><button type="button" class="btn btn-primary" id="copyRichHtmlBtn">1-Click Copy Rich HTML Table</button><button type="button" class="btn" id="downloadRichHtmlBtn" data-rebuild-network>Download Rich HTML (.html)</button></div>
+        </div>
+        <div class="lrc-filter-bar" id="lrcFilterBar" aria-label="LRC Horizon and Work-Pool Toggles"></div>
+        <div class="lrc-preview-container"><div class="lrc-email-sheet" id="lrcHtmlContainer"></div></div>
+      </div>
+
+      <div id="complianceView" style="display:none;">
+        <div class="filter-bar" style="justify-content:space-between;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;"><strong style="font-size:13px;">Previous Shift Execution Audit</strong><span class="muted" id="complianceAuditHeaderSub">Compare yesterday's allocated shop/pit slots against today's physical location truth</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <select id="complianceStatusFilter" class="filter-select" aria-label="Filter Audit by Compliance Status"><option value="ALL">All Audited Units</option><option value="ESCAPED">Section C: Escaped / Defaulters Only</option><option value="STAGED">Section B: Staged at Target Shop</option><option value="CLOSED">Section A: Closed &amp; Resolved (SAP-PM)</option></select>
+            <button type="button" class="btn btn-sm" id="stageCurrentAsPrevBtn">Snapshot Current Plan as Yesterday</button>
+            <button type="button" class="btn btn-sm btn-primary" id="loadPrevPlanBtn">Load Yesterday's .json</button>
+            <button type="button" class="btn btn-sm" id="exportAuditCsvBtn" disabled>Export Audit CSV</button>
+            <button type="button" class="btn btn-sm" id="clearPrevPlanBtn" style="display:none;">Clear Baseline</button>
+          </div>
+        </div>
+        <div id="complianceSummaryStrip" class="audit-summary-strip" style="display:none;"></div>
+        <div class="table-wrap"><table class="data-table" id="complianceTable"><thead><tr><th>Unit ID</th><th>Type</th><th>Planned Shop</th><th>Planned Action</th><th>Work Category</th><th>Today's Actual Location / Train</th><th>Execution Result</th><th>Previous Planner Note</th></tr></thead><tbody id="complianceTableBody"></tbody></table></div>
+        <div id="complianceEmptyState" class="empty-state"><h4>No Previous Shift Plan Loaded Yet</h4><div>Click <strong>Load Yesterday's .json</strong> (or <strong>Audit Prev Plan</strong> in the top bar) to ingest a previous shift's <code>PlanStateBundle (.json)</code>, or click <strong>Snapshot Current Plan as Yesterday</strong> before uploading a subsequent LMS export.</div></div>
+      </div>
+
+      <div id="shopTruckView" style="display:none;">
+        <div class="filter-bar" style="justify-content:space-between;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;"><strong style="font-size:13px;">Linepoint Units Eligible for Mobile Shop Truck</strong><span class="muted" id="shopTruckHeaderSub">Non-shop linepoints (T5/T6) with field-serviceable defects (excludes Heavy Bay, Inspections &amp; unverified -MORE holds)</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <select id="shopTruckReadinessFilter" class="filter-select" aria-label="Filter Linepoints by Readiness"><option value="ALL">All Shop-Truck Eligible Linepoints</option><option value="STATIONARY_NOW">Stationary at Linepoint Now (T6)</option><option value="INBOUND_LINEPOINT">Inbound to Linepoint (T5)</option></select>
+            <select id="shopTruckRegionFilter" class="filter-select" aria-label="Filter Linepoints by Region"><option value="ALL">All Regions</option><option value="West">West</option><option value="East">East</option><option value="South">South</option></select>
+            <button type="button" class="btn btn-sm btn-primary" id="exportShopTruckCsvBtn">Export Shop Truck List (.csv)</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table class="data-table interactive-rows" id="shopTruckTable"><thead><tr><th>Unit ID</th><th>Type</th><th>Linepoint Station &amp; Region</th><th>Readiness &amp; Vector</th><th>Field Work Type</th><th class="num">T/O Hrs</th><th>ETA / Dwell</th><th>Defect &amp; Confirm Action</th></tr></thead><tbody id="shopTruckTableBody"></tbody></table></div>
+        <div id="shopTruckEmptyState" class="empty-state" style="display:none;"><h4>No linepoint units match current Shop Truck filters</h4><div>Adjust readiness or region filters to view all field-serviceable linepoint units.</div></div>
+      </div>
+
+      <div id="compareView" style="display:none;">
+        <div class="compare-upload-grid">
+          <div class="compare-slot-card" id="compareSlotCardA">
+            <div class="compare-slot-head"><strong style="font-size:12.5px;">File A — Earlier / Baseline Report</strong><button type="button" class="btn btn-sm" id="useActiveAsABtn">Use Active Report</button></div>
+            <div class="compare-dropzone" id="compareDropA" tabindex="0" role="button"><input type="file" id="compareFileInputA" accept=".xlsx,.csv" style="display:none;"><div style="font-size:12px;"><strong>Drop File A (.xlsx or .csv)</strong> or click to browse</div><div class="muted" style="font-size:11px;">Earlier Trail-Only LMS export (used as baseline)</div></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span class="source-file-pill" id="compareFileLabelA">Not loaded</span><span class="muted mono" style="font-size:11px;" id="compareMetaA">—</span></div>
+          </div>
+          <div class="compare-slot-card" id="compareSlotCardB">
+            <div class="compare-slot-head"><strong style="font-size:12.5px;">File B — Current / Newer Report</strong><button type="button" class="btn btn-sm" id="useActiveAsBBtn">Use Active Report</button></div>
+            <div class="compare-dropzone" id="compareDropB" tabindex="0" role="button"><input type="file" id="compareFileInputB" accept=".xlsx,.csv" style="display:none;"><div style="font-size:12px;"><strong>Drop File B (.xlsx or .csv)</strong> or click to browse</div><div class="muted" style="font-size:11px;">Newer Trail-Only LMS export (compared against File A)</div></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span class="source-file-pill" id="compareFileLabelB">Not loaded</span><span class="muted mono" style="font-size:11px;" id="compareMetaB">—</span></div>
+          </div>
+        </div>
+        <div class="filter-bar" style="justify-content:space-between;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 1 320px;">
+            <input type="search" id="compareSearchInput" class="search-input" placeholder="Search unit (CN2323), station, shop, or note text...">
+            <select id="compareStatusFilter" class="filter-select"><option value="CHANGES">Changes Only (Newly Generated + Closed)</option><option value="NEW">Newly Generated Notes Only</option><option value="CLOSED">Closed Notes Only</option><option value="PERSISTENT">Persistent / Open in Both Only</option><option value="ALL">All Notes (New + Closed + Open)</option></select>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"><span class="badge badge-blue" id="compareAutoPill" style="display:none;" title="Filled in automatically when the next day&rsquo;s report was loaded">Auto: previous report vs today</span><button type="button" class="btn btn-sm" id="compareDefaultBtn" style="display:none;">Previous vs Today</button><button type="button" class="btn btn-sm" id="swapCompareFilesBtn" disabled>Swap A ↔ B</button><button type="button" class="btn btn-sm" id="clearCompareFilesBtn" style="display:none;">Clear Both</button><button type="button" class="btn btn-sm btn-primary" id="exportCompareCsvBtn" disabled>Export Note Diff (.csv)</button></div>
+        </div>
+        <div id="compareSummaryStrip" class="audit-summary-strip" style="display:none;"></div>
+        <div class="table-wrap"><table class="data-table interactive-rows" id="compareTable"><thead><tr><th>Status</th><th>Unit ID</th><th>Type</th><th>Note / Defect Notification</th><th>Notif Date</th><th class="num">T/O Hrs</th><th>Location / Train &amp; Shop</th><th>Change Detail</th></tr></thead><tbody id="compareTableBody"></tbody></table></div>
+        <div id="compareEmptyState" class="empty-state"><h4>Upload Two LMS Trail-Only Reports to Compare Newly Generated &amp; Closed Notes</h4><div>Load an earlier export into <strong>File A</strong> and a newer export into <strong>File B</strong> (or click <strong>Use Active Report</strong> on either slot). Every note is matched deterministically on <code>LOCOMOTIVE || NOTIFICATION</code>.</div></div>
+      </div>
+      <div id="accountabilityView" style="display:none;">
+        <div class="filter-bar" style="justify-content:space-between;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;"><strong style="font-size:13px;">Commitment Accountability</strong><span class="muted" id="accountabilityHeaderSub">Who committed to address each defect, when, and whether it has been addressed since</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <select id="accountabilityPersonFilter" class="filter-select" aria-label="Filter by planner"><option value="ALL">All planners</option></select>
+            <button type="button" class="btn btn-sm btn-primary" id="exportAccountabilityCsvBtn">Export Accountability (.csv)</button>
+          </div>
+        </div>
+        <div id="accountabilitySummaryStrip" class="audit-summary-strip"></div>
+        <div class="acc-section-head" id="accCheckHead"><strong>Next-day check</strong><span class="muted" id="accCheckSub"></span>
+          <div class="acc-check-tools"><select id="accCheckSelect" class="filter-select" aria-label="Which next-day check"></select><button type="button" class="btn btn-sm" id="exportCheckCsvBtn">Export Check (.csv)</button></div></div>
+        <div id="accCheckEmpty" class="empty-state" style="display:none;"><h4>No next-day check yet</h4><div>When the next day&rsquo;s LMS report is loaded, every locomotive committed on this report is checked: <strong>Closed</strong> (gone from the report), <strong>At shop</strong> (at the committed shop, not closed yet) or <strong>Missed</strong> (still on the report and not at the shop).</div></div>
+        <div id="accCheckPanel">
+          <div id="accCheckStrip" class="audit-summary-strip"></div>
+          <div class="acc-check-grid">
+            <div class="table-wrap"><table class="data-table interactive-rows" id="accCheckTable"><thead><tr><th>Unit ID</th><th>Committed By</th><th>Outcome</th><th>Committed Shop &amp; Action</th><th>On The Check Report</th><th>Shift Note</th></tr></thead><tbody id="accCheckBody"></tbody></table></div>
+            <div class="table-wrap"><table class="data-table" id="accTrackTable"><thead><tr><th>Planner</th><th class="num">Units</th><th class="num">Closed</th><th class="num">At Shop</th><th class="num" title="On a train that had not arrived: not counted">Late</th><th class="num">Missed</th><th class="num">Closed %</th></tr></thead><tbody id="accTrackBody"></tbody></table></div>
+          </div>
+        </div>
+        <div class="acc-section-head"><strong>Commitments in force</strong><span class="muted" id="accCommitSub"></span></div>
+        <div class="table-wrap"><table class="data-table interactive-rows" id="accCommitTable"><thead><tr><th>Unit ID</th><th>Committed By</th><th>When</th><th>Status Today</th><th>Target Shop &amp; Action</th><th>Location / Train</th><th class="num">T/O Hrs</th><th>Defect &amp; Shift Note</th></tr></thead><tbody id="accCommitBody"></tbody></table></div>
+        <div id="accCommitEmpty" class="empty-state" style="display:none;"><h4>No commitments yet</h4><div>Click <strong>✓ Commit to Address</strong> on a unit in the Triage Workbench or Shop Truck list. Your name and the time are recorded here.</div></div>
+        <div class="acc-section-head"><strong>Priority units without an owner</strong><span class="muted">FRA overdue, or holding a pit slot today or tomorrow, and nobody has committed yet</span></div>
+        <div class="table-wrap"><table class="data-table interactive-rows" id="accUnownedTable"><thead><tr><th>Unit ID</th><th>Why It Matters</th><th>Target Shop &amp; Action</th><th>Location / Train</th><th class="num">T/O Hrs</th><th>Defect</th><th></th></tr></thead><tbody id="accUnownedBody"></tbody></table></div>
+        <div id="accUnownedEmpty" class="empty-state" style="display:none;"><h4>Every priority unit has an owner</h4></div>
+        <div class="acc-section-head"><strong>Activity log</strong><span class="muted" id="accLogSub"></span><input type="search" id="accLogSearch" class="search-input acc-log-search" placeholder="Search unit, planner or change..."></div>
+        <div class="table-wrap"><table class="data-table" id="accLogTable"><thead><tr><th>When</th><th>Planner</th><th>Unit</th><th>Change</th></tr></thead><tbody id="accLogBody"></tbody></table></div>
+        <div id="accLogEmpty" class="empty-state" style="display:none;"><h4>No changes recorded yet</h4></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="inspector-backdrop" id="inspectorBackdrop"></div>
+  <aside class="inspector-drawer" id="inspectorDrawer" aria-label="Locomotive Override Inspector">
+    <div class="inspector-head"><div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;" id="inspUnitTitle">CN0000</div><div style="font-size:11.5px;color:#D2D5DA;" id="inspUnitSub">Situation &amp; Decision</div></div><button type="button" class="btn btn-sm btn-dark" id="closeInspectorBtn">Done (Esc)</button></div>
+    <div class="inspector-body">
+      <div class="override-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12.5px;">Shift Planner Decisions &amp; Overrides</strong><button type="button" class="btn btn-sm" id="clearUnitOverrideBtn">Reset to Auto</button></div>
+        <label class="override-row" for="ovConfirmedAddressed"><input type="checkbox" id="ovConfirmedAddressed"><span><strong>Committed — Shop Will Address Unit</strong><br><span class="muted" style="font-size:11.5px;">Records a commitment that this locomotive will be addressed (not yet completed) and flags it as [COMMITTED] in shop instruction exports.</span></span></label>
+        <label class="override-row" for="ovVerifiedQuickFix"><input type="checkbox" id="ovVerifiedQuickFix"><span><strong>SAP-PM Long Text Checked — Quick Fix Confirmed</strong><br><span class="muted" style="font-size:11.5px;">Releases the <code>-MORE</code> hold so this locomotive can take a Service Pit slot.</span></span></label>
+        <label class="override-row" for="ovHoldIntercept"><input type="checkbox" id="ovHoldIntercept"><span><strong>Hold in Present Shop Yard Before Departure</strong><br><span class="muted" style="font-size:11.5px;">Available when sitting at a shop with an outbound train assigned (Tier 2).</span></span></label>
+        <div class="form-field"><label for="ovManualShop">Manual Shop Override</label><select id="ovManualShop"><option value="">Auto (Deterministic Zero-Reroute Engine)</option><option value="SYM">SYM — Winnipeg Symington (SYM-LRC)</option><option value="MAC">MAC — Toronto MacMillan (MACLRC)</option><option value="EDM">EDM — Edmonton Walker (WALKER-LRC)</option><option value="THO">THO — Vancouver Thornton (THO-LRC)</option><option value="TAS">TAS — Montreal Taschereau (TASCHSHOP)</option><option value="WCT">WCT — Woodcrest / Markham (WoodcrestLRC)</option><option value="PRO">PRO — Proctor (PRO-LRC)</option><option value="MEM">MEM — Memphis Johnston (MEM-LRC)</option><option value="KIR">KIR — Gary Kirk Yard (Kirk_Yard_Service_pit)</option><option value="PRG">PRG — Prince George (PRG-LRC)</option><option value="WRL" data-rebuild-network>WRL — Waterloo / Bryant (WATERLOO-LRC)</option><option value="MP" data-rebuild-network>MP — Motive Power handles it (NOC-MP-DESK)</option><option value="NONE" data-rebuild-network>Not assigned — no shop</option></select></div>
+        <div class="form-field"><label for="ovPlannerNote">Planner Shift Note</label><textarea id="ovPlannerNote" rows="2" placeholder="Optional LRC / mechanical coordination note..."></textarea></div>
+      </div>
+      <div class="override-box insp-history" id="inspHistoryBox"><strong style="font-size:12.5px;">Accountability History</strong><div id="inspHistory" class="insp-history-list"></div></div>
+      <div class="kv-grid" id="inspTelemetryGrid"></div>
+    </div>
+  </aside>
+
+  <div class="modal-backdrop" id="portableModal">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="portableModalTitle">
+      <div class="panel-header"><div><h3 class="panel-title" id="portableModalTitle">Portable FNV-1a State Bundle (.json)</h3><div class="panel-sub" id="portableModalSub">Copy, download, or import hash-stamped shift configuration</div></div><button type="button" class="btn btn-sm" id="closePortableModalBtn">Close</button></div>
+      <div class="modal-body"><div id="modalInlineMsg" class="error-banner"></div><textarea id="portableTextarea" class="modal-textarea" rows="14" spellcheck="false"></textarea></div>
+      <div class="modal-foot">
+        <div style="display:flex;gap:8px;align-items:center;" id="jsonImportControls"><input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;"><button type="button" class="btn btn-sm" id="browseJsonFileBtn">Load .json File</button><button type="button" class="btn btn-sm btn-primary" id="applyJsonTextBtn">Validate &amp; Apply JSON</button></div>
+        <div style="display:flex;gap:8px;align-items:center;"><button type="button" class="btn btn-sm" id="copyModalTextBtn">Copy to Clipboard</button><button type="button" class="btn btn-sm btn-primary" id="downloadModalFileBtn">Download File</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="identityModal">
+    <div class="modal-card identity-card" role="dialog" aria-modal="true" aria-labelledby="identityTitle">
+      <div class="panel-header"><div><h3 class="panel-title" id="identityTitle">Who is planning?</h3><div class="panel-sub">Your name is recorded with every commitment and change you make, so the next shift knows who to follow up with.</div></div></div>
+      <div class="modal-body"><div class="form-field"><label for="identityInput">Your name</label><input id="identityInput" class="identity-input" maxlength="60" autocomplete="name" placeholder="e.g. T. Chung, NOC desk 2"></div><div id="identityMsg" class="muted" style="font-size:11.5px;"></div></div>
+      <div class="modal-foot"><span class="muted" style="font-size:11px;" id="identityWhere"></span><button type="button" class="btn btn-sm btn-primary" id="identitySaveBtn">Start planning</button></div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
