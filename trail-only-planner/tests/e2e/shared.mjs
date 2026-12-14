@@ -103,6 +103,29 @@ const people = await ann.$$eval('#accountabilityPersonFilter option', (os) => os
 check(people.includes('Ann'), 'planner filter lists who committed');
 if (shots) await ann.screenshot({ path: path.join(shots, 'hosted-accountability.png') });
 
+// Revert: discards this window's unsynced changes (after a confirm), back to the last synced plan, no KV call
+check(await bo.$eval('#revertBtn', (b) => b.disabled), 'Revert is off with nothing unsynced');
+await bo.click('.view-tab[data-view="explorer"]');
+await bo.click('#triageTableBody tr[data-unit-id="CN2821"]');
+await bo.fill('#ovPlannerNote', 'to be reverted');
+await bo.press('#ovPlannerNote', 'Tab');
+await bo.click('#closeInspectorBtn');
+await bo.evaluate(() => window.trailPlanner.flushNow());
+check(/not synced/.test(await bo.textContent('#syncBadge')) && !(await bo.$eval('#revertBtn', (b) => b.disabled)), 'an unsynced change turns Revert on');
+let confirmText = '';
+bo.once('dialog', (d) => { confirmText = d.message(); d.dismiss(); });
+await bo.click('#revertBtn');
+await bo.waitForTimeout(200);
+check(/Discard 1 unsynced change/.test(confirmText) && /to be reverted/.test(await bo.textContent('#triageTableBody tr[data-unit-id="CN2821"]')), 'Revert asks first; cancelling keeps the change');
+const callsBefore = bo.apiCalls.length;
+bo.once('dialog', (d) => d.accept());
+await bo.click('#revertBtn');
+await bo.waitForTimeout(300);
+const row = await bo.textContent('#triageTableBody tr[data-unit-id="CN2821"]');
+check(/MAC pit 3 after 18:00/.test(row) && !/to be reverted/.test(row), 'Revert brings back the last synced note');
+check(/^Shared with everyone/.test(await bo.textContent('#syncBadge')) && bo.apiCalls.length === callsBefore, 'after Revert nothing is pending and no request was made');
+if (shots) await bo.screenshot({ path: path.join(shots, 'hosted-revert.png'), clip: { x: 0, y: 0, width: 1440, height: 160 } });
+
 // caching: the page is never stored, and an open page offers a reload once a newer build is deployed
 const auth = { Authorization: 'Basic ' + Buffer.from(`${LOGIN.username}:${LOGIN.password}`).toString('base64') };
 const pageRes = await fetch(pages.origin, { headers: auth });

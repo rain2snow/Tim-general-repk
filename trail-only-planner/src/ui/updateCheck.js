@@ -5,7 +5,7 @@
  * own: a banner shows the new version and a Reload button, which first saves unsent changes in this
  * browser (they survive the reload and still wait for ⇅ Sync).
  */
-import { flushNow } from './sharedState.js';
+import { flushNow, allowLeave } from './sharedState.js';
 
 const MIN_GAP_MS = 2 * 60 * 1000;
 let lastAt = 0, shown = false;
@@ -32,7 +32,7 @@ function showBanner(version) {
   bar.setAttribute('role', 'status');
   bar.innerHTML = `<span>A newer version (<strong></strong>) is available. Your unsynced changes are kept.</span><button type="button" class="btn btn-sm" id="updateReloadBtn">Reload</button>`;
   bar.querySelector('strong').textContent = version;
-  bar.querySelector('button').addEventListener('click', async () => { await flushNow(); location.reload(); });
+  bar.querySelector('button').addEventListener('click', async () => { await flushNow(); allowLeave(); location.reload(); });
   document.body.appendChild(bar);
 }
 

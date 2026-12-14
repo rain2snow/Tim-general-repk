@@ -210,6 +210,17 @@ after the page opens and whenever the tab comes back into view (at most every 2 
 KV). If a newer build is live, a banner offers **Reload**, which saves unsynced changes in this browser first.
 Other planners' changes still arrive only with **⇅ Sync** (or on page open).
 
+## How changes travel between windows, and ↺ Revert
+
+Each browser window (a private/incognito window is its own browser) keeps its edits to itself until **⇅ Sync**
+sends them. Another window sees them after its own **⇅ Sync** or a reload (page open reads the shared plan once).
+Nothing travels by itself (KV limits). The badge's tooltip says this when changes are waiting, and closing or
+reloading a window with unsynced changes asks first (a private window loses them when closed).
+**↺ Revert** (next to Sync, hosted only) discards this window's unsynced changes after a confirm and goes back
+to the last synced plan (as of the last Sync, or as loaded when the page opened). It makes no request; the
+discarded changes' log entries are dropped too. The page-open read now waits up to 15 s (was 5 s) before
+falling back to this browser's copy.
+
 ## Manual ETA window override
 
 The Unit Inspector has **Manual ETA Window Override** (rebuild network only): Auto, Today (0d), Tomorrow (+1d), Day +2,

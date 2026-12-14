@@ -31,7 +31,7 @@ import { renderShopCalls, callsToday } from './shopCallView.js';
 import { markCall, lockCommitments, trimCalls, buildLockCsvString, lockMailboxes, buildCommitmentEml, buildBreakdownHtml, buildBreakdownCsvString, callKeys, callShops } from '../core/shopCalls.js';
 import { loadPlan } from './persist.js';
 import { initIdentity, plannerName } from './identity.js';
-import { initSync, noteChange, flushNow, pollNow, syncNow, pendingCount, resetLogged, sync, syncLabel } from './sharedState.js';
+import { initSync, noteChange, flushNow, pollNow, syncNow, pendingCount, resetLogged, sync, syncLabel, revertAll } from './sharedState.js';
 
 /** Put "committed by / at" from the accountability log on each committed unit (u.commitment). */
 function annotateCommitments() {
@@ -48,7 +48,7 @@ function renderSync() {
   const s = syncLabel();
   el.textContent = s.text;
   el.className = 'sync-badge' + (s.cls ? ' ' + s.cls : '');
-  el.title = sync.error ? `Last error: ${sync.error}` : (sync.hosted ? 'Commitments, notes, overrides, pit caps and the loaded report are shared with every planner on this site when you press Sync.' : 'Opened from disk: changes are saved in this browser only.');
+  el.title = sync.error ? `Last error: ${sync.error}` : s.hint ? s.hint : (sync.hosted ? 'Commitments, notes, overrides, pit caps and the loaded report are shared with every planner on this site when you press Sync.' : 'Opened from disk: changes are saved in this browser only.');
   if (!sync.hosted) return;
   // hosted: the shared store is only written / read when the planner presses Sync (keeps Workers KV use low)
   let btn = document.getElementById('syncBtn');
@@ -58,8 +58,20 @@ function renderSync() {
     btn.title = 'Send your changes to the other planners and bring in theirs';
     btn.addEventListener('click', () => syncNow());
     el.insertAdjacentElement('afterend', btn);
+    const rev = document.createElement('button');
+    rev.type = 'button'; rev.id = 'revertBtn'; rev.className = 'btn btn-dark revert-btn';
+    rev.title = 'Discard the changes made in this window since the last Sync';
+    rev.textContent = '↺ Revert';
+    rev.addEventListener('click', () => {
+      const k = pendingCount();
+      if (!k || !window.confirm(`Discard ${k} unsynced change${k === 1 ? '' : 's'} made in this window and go back to the last synced plan? This cannot be undone.`)) return;
+      revertAll();
+    });
+    btn.insertAdjacentElement('afterend', rev);
   }
   const n = pendingCount();
+  const rev = document.getElementById('revertBtn');
+  if (rev) rev.disabled = !n || sync.status === 'saving';
   btn.textContent = sync.status === 'saving' ? 'Syncing…' : (n ? `⇅ Sync (${n})` : '⇅ Sync');
   btn.disabled = sync.status === 'saving';
   btn.classList.toggle('sync-pending', n > 0);

@@ -42,7 +42,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 export async function fetchSharedState() {
   if (!/^https?:$/.test(location.protocol)) return null;
   try {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);   // a full report can be slow on a cold edge
     const res = await fetch(API, { cache: 'no-store', signal: ctl.signal });
     clearTimeout(t);
     if (!res.ok || !(res.headers.get('Content-Type') || '').includes('json')) return null;
@@ -206,6 +206,38 @@ export function syncNow() {
   return syncing;
 }
 
+/**
+ * The Revert button: throw away this browser's unsynced changes and go back to the last synced state (the
+ * shared plan as of the last Sync, or as loaded when the page opened). Sends and fetches nothing. The
+ * discarded changes' log entries are dropped too. -> number of changes reverted.
+ */
+export function revertAll() {
+  if (!sync.hosted || !base) return 0;
+  clearTimeout(timer); timer = 0; firstAt = 0;   // half-typed edits go too
+  const n = pendingCount();
+  const dropped = new Set(outbox.map((e) => e.id));
+  outbox = []; saveOutbox(outbox);
+  if (dropped.size) { appState.log = appState.log.filter((e) => !dropped.has(e.id)); saveLog(appState.log); }
+  remote = null;
+  setLocal(base);
+  logged = toShared(appState);
+  savePlan(appState);
+  hooks.recompute({ fromSync: true });
+  hooks.renderSync();
+  return n;
+}
+
+/** Hosted: unsynced changes would be lost with this window (e.g. a private window), so ask before it closes. */
+let leaving = false;
+export const allowLeave = () => { leaving = true; };
+function warnOnLeave(e) {
+  if (leaving || !sync.hosted) return;
+  if (timer || firstAt) flush();
+  if (!pendingCount()) return;
+  e.preventDefault();
+  e.returnValue = '';
+}
+
 /** Hosted: changes made here that have not been synced yet. */
 export function pendingCount() {
   if (!sync.hosted) return 0;
@@ -233,6 +265,7 @@ export function initSync({ server, recompute, renderSync }) {
     }
     saveBase({ rev, state: base });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') flushNow(); });
+    window.addEventListener('beforeunload', warnOnLeave);
   }
   logged = toShared(appState);
 }
@@ -243,6 +276,6 @@ export function syncLabel() {
   if (sync.status === 'saving') return { text: 'Syncing…', cls: '' };
   if (sync.status === 'offline') return { text: 'Sync failed: changes kept here', cls: 'warn' };
   const n = pendingCount(), t = sync.at ? sync.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-  if (n) return { text: `${n} change${n === 1 ? '' : 's'} not synced`, cls: 'warn' };
+  if (n) return { text: `${n} change${n === 1 ? '' : 's'} not synced`, cls: 'warn', hint: 'Only this window has them. Press ⇅ Sync to share them; other windows see them after their own Sync or a reload.' };
   return { text: `Shared with everyone${t ? ' · synced ' + t : ''}`, cls: 'ok' };
 }
