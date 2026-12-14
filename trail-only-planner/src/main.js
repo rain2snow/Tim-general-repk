@@ -5,5 +5,6 @@ import './styles/accountability.css';
 import sample from '../data/sample-2026-12-02.json';
 import { startApp } from './ui/app.js';
 import { fetchSharedState } from './ui/sharedState.js';
+import { startUpdateCheck } from './ui/updateCheck.js';
 
-fetchSharedState().then((server) => startApp({ sample, server }));
+fetchSharedState().then((server) => startApp({ sample, server })).then(startUpdateCheck);

@@ -103,6 +103,19 @@ const people = await ann.$$eval('#accountabilityPersonFilter option', (os) => os
 check(people.includes('Ann'), 'planner filter lists who committed');
 if (shots) await ann.screenshot({ path: path.join(shots, 'hosted-accountability.png') });
 
+// caching: the page is never stored, and an open page offers a reload once a newer build is deployed
+const auth = { Authorization: 'Basic ' + Buffer.from(`${LOGIN.username}:${LOGIN.password}`).toString('base64') };
+const pageRes = await fetch(pages.origin, { headers: auth });
+check(/no-store/.test(pageRes.headers.get('Cache-Control') || '') && !pageRes.headers.get('ETag'), `the page is served with no-store (${pageRes.headers.get('Cache-Control')})`);
+await ann.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+await ann.waitForTimeout(400);
+check(!(await ann.$('#updateBanner')), 'no reload offer while the build is current');
+pages.site.version = 'v9.9.999';
+await bo.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+await bo.waitForSelector('#updateBanner', { timeout: 3000 }).catch(() => null);
+check(/v9\.9\.999/.test((await bo.textContent('#updateBanner').catch(() => '')) || ''), 'a newer deployed build shows the reload offer');
+if (shots) await bo.screenshot({ path: path.join(shots, 'hosted-update-banner.png') });
+
 check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 pages.close();

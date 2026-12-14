@@ -15,6 +15,8 @@ const version = `1.5.${count || stamp}`;
 const title = `Build ${version}${sha ? ' · commit ' + sha : ''} · built ${builtAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 const buildStamp = {
   name: 'build-stamp',
+  // dist/version.json: what an open page compares itself against to offer a reload (ui/updateCheck.js)
+  generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: `v${version}`, sha, builtAt: builtAt.toISOString() }) }); },
   transformIndexHtml: (html) => html.replace('<span id="appVersion" style="font-weight:400;opacity:0.75;">v1.4</span>', `<span id="appVersion" style="font-weight:400;opacity:0.75;" title="${title}">v${version}</span>`),
 };
 

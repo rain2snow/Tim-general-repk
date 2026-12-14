@@ -59,6 +59,7 @@ tr:hover .row-edit-link { color: var(--ink); border-color: var(--chrome-mid); }
 .error-banner.visible { display: flex; }
 .warn-banner { display: none; background: var(--amber-bg); border: 1px solid var(--amber-border); color: var(--amber-ink); border-radius: var(--radius); padding: var(--space-3) var(--space-4); font-size: 12px; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .warn-banner.visible { display: flex; }
+.update-banner { position: fixed; left: 50%; bottom: var(--space-4); transform: translateX(-50%); z-index: 2000; display: flex; align-items: center; gap: var(--space-3); background: var(--amber-bg); border: 1px solid var(--amber-border); color: var(--amber-ink); border-radius: var(--radius); padding: var(--space-2) var(--space-4); font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.18); }
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: var(--space-3); }
 .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); box-shadow: var(--shadow-sm); cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 4px; transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease; }
 .kpi-card:hover { border-color: var(--chrome-mid); background: #FAFAFB; }

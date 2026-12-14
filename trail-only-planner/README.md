@@ -200,6 +200,16 @@ Every build stamps the header version as `v1.5.<build>` (`vite.config.js`, `buil
 the git commit count, so each Cloudflare push gets a higher number; on a shallow clone it falls back to the UTC build
 time (`YYMMDDHHmm`). Hover the version to see the commit and build time.
 
+## Fresh page after a deploy (no stale cache)
+
+The login middleware (`functions/_middleware.js`) serves the page and `version.json` with
+`Cache-Control: no-store` (no ETag), so a browser never shows an old build from its cache; before this,
+a normal window could keep an old copy that only a private window avoided. Each build also writes
+`dist/version.json` (`{ version, sha, builtAt }`). On the hosted site, `ui/updateCheck.js` reads it a minute
+after the page opens and whenever the tab comes back into view (at most every 2 minutes; a static file, no
+KV). If a newer build is live, a banner offers **Reload**, which saves unsynced changes in this browser first.
+Other planners' changes still arrive only with **⇅ Sync** (or on page open).
+
 ## Manual ETA window override
 
 The Unit Inspector has **Manual ETA Window Override** (rebuild network only): Auto, Today (0d), Tomorrow (+1d), Day +2,
