@@ -221,6 +221,18 @@ to the last synced plan (as of the last Sync, or as loaded when the page opened)
 discarded changes' log entries are dropped too. The page-open read now waits up to 15 s (was 5 s) before
 falling back to this browser's copy.
 
+## Unit Map (tab 7)
+
+`ui/mapView.js` + `core/unitMap.js`. Every unit is drawn at its present station (`STATION_GEO`; a station
+not on file falls back to its state / province point and gets a dashed ring) over the CN network lines
+(`data/cn-network-lite.json`, trimmed from the dispatch console's network). It is an SVG with no map tiles,
+so it works offline and from disk. One circle per location, sized by unit count and coloured by the most
+urgent group there. **Colour by**: Shop plan (committed / slot today / tomorrow / later / MP or not assigned /
+no slot), Unit status (dead / DH-LH-SS / on a train / in a yard) or Defect type (FRA / Heavy Bay /
+inspection / other). Filter by target shop, click legend items to hide groups, optional dashed lines from
+on-train units to their destination. Scroll or +/− to zoom, drag to move, Fit to reset. Clicking a location
+lists its units; a unit opens the Inspector. View settings are not saved or shared. Removed in legacy mode.
+
 ## Manual ETA window override
 
 The Unit Inspector has **Manual ETA Window Override** (rebuild network only): Auto, Today (0d), Tomorrow (+1d), Day +2,

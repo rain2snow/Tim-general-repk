@@ -62,3 +62,45 @@ tr.acc-missed td { background: var(--red-bg); }
 
 /* Shop Breakdown: export every shop before the call */
 .call-export { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0 4px; }
+
+/* Unit Map tab (rebuild addition) */
+#mapView { padding: var(--space-4); }
+.map-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: 12px; margin-bottom: var(--space-2); }
+.map-toolbar label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.map-zoom { display: inline-flex; gap: 4px; }
+.map-note { margin-left: auto; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--space-2); }
+.map-legend-item { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; font-family: var(--font-sans); }
+.map-legend-item.off { opacity: 0.4; text-decoration: line-through; }
+.map-legend-item.static { cursor: default; }
+.map-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.map-shop-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2.5px solid var(--ink); }
+.map-approx-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px dashed var(--ink); }
+.map-route-key { display: inline-block; width: 18px; border-top: 2px dashed var(--muted); }
+.map-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-3); }
+.map-canvas { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-alt); overflow: hidden; height: min(68vh, 680px); }
+#unitMapSvg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
+#unitMapSvg:active { cursor: grabbing; }
+.map-line { fill: none; stroke: var(--border); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.map-line.main { stroke: var(--muted); stroke-opacity: 0.55; stroke-width: 1.6; }
+.map-line.rights { stroke-dasharray: 3 3; }
+.map-route { stroke-width: 1.4; stroke-dasharray: 5 4; stroke-opacity: 0.75; vector-effect: non-scaling-stroke; }
+.map-shop { pointer-events: none; }
+.map-shop circle { fill: var(--surface); fill-opacity: 0.6; stroke: var(--ink); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.map-shop text { fill: var(--ink); font-weight: 800; font-family: var(--font-sans); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.map-place { cursor: pointer; }
+.map-place circle { fill-opacity: 0.85; stroke: var(--surface); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.map-place.approx circle { stroke-dasharray: 3 2; stroke: var(--ink); }
+.map-place.selected circle { stroke: var(--ink); stroke-width: 3; }
+.map-place:hover circle { fill-opacity: 1; }
+.map-place text { fill: #fff; font-weight: 700; font-family: var(--font-sans); pointer-events: none; }
+.map-side { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: auto; height: min(68vh, 680px); }
+.map-side-empty { padding: var(--space-4); font-size: 12px; }
+.map-side-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); }
+.map-side-head .btn { margin-left: auto; }
+.map-unit-list { list-style: none; margin: 0; padding: 0; }
+.map-unit { display: block; width: 100%; text-align: left; border: none; border-bottom: 1px solid var(--border); background: transparent; padding: 8px var(--space-3); cursor: pointer; font-size: 12px; color: var(--ink); font-family: var(--font-sans); }
+.map-unit:hover { background: var(--surface-alt); }
+.map-unit .map-dot { margin-right: 6px; }
+.map-unit-sub { font-size: 11px; margin-top: 2px; }
+@media (max-width: 1100px) { .map-body { grid-template-columns: 1fr; } .map-side { height: auto; max-height: 50vh; } }

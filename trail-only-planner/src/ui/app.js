@@ -31,6 +31,7 @@ import { renderShopCalls, callsToday } from './shopCallView.js';
 import { markCall, lockCommitments, trimCalls, buildLockCsvString, lockMailboxes, buildCommitmentEml, buildBreakdownHtml, buildBreakdownCsvString, callKeys, callShops } from '../core/shopCalls.js';
 import { loadPlan } from './persist.js';
 import { initIdentity, plannerName } from './identity.js';
+import { renderMapView } from './mapView.js';
 import { initSync, noteChange, flushNow, pollNow, syncNow, pendingCount, resetLogged, sync, syncLabel, revertAll } from './sharedState.js';
 
 /** Put "committed by / at" from the accountability log on each committed unit (u.commitment). */
@@ -115,7 +116,7 @@ export function renderAll() {
   renderOutdatedFileWarning(); renderKpis(); renderShopOverviewStrip(); renderCapacityTable();
   renderMultiSelectFilters(); renderTriageExplorer(); renderComplianceAuditor(); renderShopTruckView();
   renderLrcGenerator(); if (appState.selectedUnitId) renderInspector(appState.selectedUnitId);
-  renderAccountability(); renderShopCalls(); renderSync();
+  renderAccountability(); renderShopCalls(); renderSync(); if (!LEGACY_NETWORK) renderMapView();
 }
 
 export async function loadFromBuffer(buf, fn, opts = {}) {
@@ -148,8 +149,9 @@ export async function loadBuiltinSample(opts) { clearError(); const embeddedRaw 
 export function switchMainView(v) {
   appState.activeView = v;
   document.querySelectorAll('.view-tab').forEach(t => { const a = t.getAttribute('data-view') === v; t.classList.toggle('active', a); t.setAttribute('aria-selected', a ? 'true' : 'false'); });
-  ['calls', 'explorer', 'lrc', 'compliance', 'shoptruck', 'compare', 'accountability'].forEach(id => { const el = document.getElementById(id === 'shoptruck' ? 'shopTruckView' : id + 'View'); if (el) el.style.display = v === id ? 'block' : 'none'; });
+  ['calls', 'explorer', 'lrc', 'compliance', 'shoptruck', 'compare', 'accountability', 'map'].forEach(id => { const el = document.getElementById(id === 'shoptruck' ? 'shopTruckView' : id + 'View'); if (el) el.style.display = v === id ? 'block' : 'none'; });
   if (v === 'calls') renderShopCalls();
+  if (v === 'map') renderMapView();
   if (v === 'lrc') renderLrcGenerator(); if (v === 'compliance') renderComplianceAuditor(); if (v === 'shoptruck') renderShopTruckView(); if (v === 'compare') renderCompareView(); if (v === 'accountability') renderAccountability();
 }
 

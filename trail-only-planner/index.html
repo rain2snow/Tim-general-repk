@@ -115,7 +115,7 @@
           <button type="button" class="view-tab" data-view="compliance" role="tab" aria-selected="false">3. Shift Compliance Auditor (<span id="complianceAuditCount">0</span>)</button>
           <button type="button" class="view-tab" data-view="shoptruck" role="tab" aria-selected="false">4. Linepoint Shop Truck (<span id="shopTruckCount">0</span>)</button>
           <button type="button" class="view-tab" data-view="compare" role="tab" aria-selected="false">5. Compare 2 Reports (<span id="compareChangesCount">0</span>)</button>
-          <button type="button" class="view-tab" data-view="accountability" role="tab" aria-selected="false">6. Audit (<span id="accountabilityCount">0</span>)<span id="accountabilityMissed" class="tab-alert" style="display:none;"></span></button>
+          <button type="button" class="view-tab" data-view="accountability" role="tab" aria-selected="false">6. Audit (<span id="accountabilityCount">0</span>)<span id="accountabilityMissed" class="tab-alert" style="display:none;"></span></button><button type="button" class="view-tab" data-view="map" role="tab" aria-selected="false" data-rebuild-network>7. Unit Map (<span id="mapUnitCount">0</span>)</button>
         </div>
         <div style="display:flex;align-items:center;gap:8px;padding:6px 0;"><span class="muted" id="activeFilterSummary">Showing all 112 locomotives</span><button type="button" class="btn btn-sm" id="quickResetViewBtn" style="display:none;">Show All 112</button></div>
       </div>
@@ -233,7 +233,7 @@
         <div class="acc-section-head"><strong>Activity log</strong><span class="muted" id="accLogSub"></span><input type="search" id="accLogSearch" class="search-input acc-log-search" placeholder="Search unit, planner or change..."></div>
         <div class="table-wrap"><table class="data-table" id="accLogTable"><thead><tr><th>When</th><th>Planner</th><th>Unit</th><th>Change</th></tr></thead><tbody id="accLogBody"></tbody></table></div>
         <div id="accLogEmpty" class="empty-state" style="display:none;"><h4>No changes recorded yet</h4></div>
-      </div>
+      </div><div id="mapView" style="display:none;" data-rebuild-network></div>
     </section>
   </main>
 

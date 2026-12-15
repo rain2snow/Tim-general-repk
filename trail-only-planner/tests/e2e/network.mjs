@@ -139,6 +139,38 @@ await page.keyboard.press('Escape');
 await page.click('#lrcShopTabs button[data-lrc-shop="ALL"]');
 check((await page.textContent('#lrcHeaderTitle')) === 'All 11 Regional LRC Mailboxes Combined', 'the combined view counts 11 shops');
 
+// Unit Map tab: every unit placed over the network, colour groups, location list, Inspector, zoom
+await page.click('.view-tab[data-view="map"]');
+await page.waitForSelector('#unitMapSvg .map-place');
+check((await page.textContent('#mapUnitCount')) === '112', 'the Unit Map tab counts every unit');
+const placed = await page.$$eval('#unitMapSvg .map-place text', (ts) => ts.reduce((n, t) => n + Number(t.textContent), 0));
+const unplaced = Number(((await page.textContent('.map-note')).match(/(\d+) with no known location/) || [0, 0])[1]);
+check(placed + unplaced === 112 && (await page.$$('#unitMapSvg .map-line')).length > 100 && (await page.$$('#unitMapSvg .map-shop')).length === 11, `units, network lines and 11 shops are drawn (${placed} placed)`);
+const legendSum = await page.$$eval('.map-legend-item[data-map-group] strong', (s) => s.reduce((n, x) => n + Number(x.textContent), 0));
+check(legendSum === 112, 'the legend counts add up to every unit');
+await shot('unit-map.png');
+await page.click('#unitMapSvg .map-place[data-map-place="TORMACYARON"]', { force: true });
+check(/TORMACYARON/.test(await page.textContent('#mapSide')) && (await page.$$('#mapSide [data-map-unit]')).length >= 1, 'clicking a location lists its units');
+const firstUnit = await page.getAttribute('#mapSide [data-map-unit]', 'data-map-unit');
+await page.click('#mapSide [data-map-unit]');
+await page.waitForTimeout(200);
+check(/open/.test(await page.getAttribute('#inspectorDrawer', 'class')) && (await page.textContent('#inspectorDrawer')).includes(firstUnit), 'a unit in the list opens the Inspector');
+await page.keyboard.press('Escape');
+const vb0 = await page.getAttribute('#unitMapSvg', 'viewBox');
+await page.click('[data-map-zoom="in"]');
+check((await page.getAttribute('#unitMapSvg', 'viewBox')) !== vb0, 'zoom changes the view');
+await page.click('[data-map-zoom="fit"]');
+check((await page.getAttribute('#unitMapSvg', 'viewBox')) === vb0, 'Fit returns to all units');
+await page.selectOption('#mapColorBy', 'status');
+check(/Dead \(LD \/ DM \/ DIT\)/.test(await page.textContent('.map-legend')), 'colour by unit status');
+await page.click('.map-legend-item[data-map-group="STOPPED"]');
+const stoppedOff = Number(await page.textContent('.map-note').then((t) => t.match(/^(\d+)/)[1]));
+check(stoppedOff < 112 && /off/.test(await page.getAttribute('.map-legend-item[data-map-group="STOPPED"]', 'class')), 'a legend item hides its group');
+await page.selectOption('#mapShop', 'SYM');
+check(Number(await page.textContent('#mapUnitCount')) < 112, 'the shop filter narrows the map');
+await page.check('#mapRoutes');
+await shot('unit-map-routes.png');
+
 check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 if (failures) { console.error(`network: ${failures} check(s) failed`); process.exit(1); }
