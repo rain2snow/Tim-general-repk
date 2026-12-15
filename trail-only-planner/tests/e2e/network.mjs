@@ -118,26 +118,11 @@ check(old90 < old30 && rows90 === old90 && await page.$eval('#kpiOldNotesCard', 
 await shot('network-old-notes.png');
 await page.click('#kpiOldNotesCard .kpi-label');
 
-// WCT + KIR in one LRC email
-await page.click('button[data-view="lrc"]');
-const tabs = await page.$$eval('#lrcShopTabs button', (b) => b.map((x) => x.getAttribute('data-lrc-shop')));
-check(tabs.includes('CHI') && !tabs.includes('WCT') && !tabs.includes('KIR') && tabs.includes('WRL'), `one WCT + KIR tab and a Waterloo tab (${tabs.join(',')})`);
-check(tabs.indexOf('CHI') === 5, 'the WCT + KIR tab sits where Woodcrest was');
-await page.click('#lrcShopTabs button[data-lrc-shop="CHI"]');
-const head = await page.textContent('#lrcHeaderTitle');
-check(head === 'To: WoodcrestLRC; Kirk_Yard_Service_pit — Chicago (Woodcrest + Kirk Yard) (WCT + KIR)', 'the header addresses both mailboxes');
-const html = await page.innerHTML('#lrcHtmlContainer');
-check(html.includes('(WCT) |') && html.includes('(KIR) |'), 'the email has the Woodcrest and Kirk Yard blocks');
-check((await page.textContent('#copyMailboxBtn')).includes('WoodcrestLRC; Kirk_Yard_Service_pit'), 'copy "To:" copies both mailboxes');
-await shot('network-lrc-chi.png');
-const [lrcDl] = await Promise.all([page.waitForEvent('download'), page.click('#downloadRichHtmlBtn')]);
-const lrcHtml = await (await import('node:fs/promises')).readFile(await lrcDl.path(), 'utf8');
-check(lrcDl.suggestedFilename() === 'lrc-chi-2026-12-02.html' && /^<!DOCTYPE html>/.test(lrcHtml) && lrcHtml.includes('<table'), 'the LRC email downloads as rich HTML');
-const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exportShopInstrCsvBtn')]);
-check(/^shop-instructions-chi-/.test(dl.suggestedFilename()), 'the CSV export is scoped to WCT + KIR');
-await page.keyboard.press('Escape');
-await page.click('#lrcShopTabs button[data-lrc-shop="ALL"]');
-check((await page.textContent('#lrcHeaderTitle')) === 'All 11 Regional LRC Mailboxes Combined', 'the combined view counts 11 shops');
+// Tim retired the LRC Email and Shift Compliance tabs: hidden, and the other tabs renumbered
+const visibleTabs = await page.$$eval('.view-tab', (ts) => ts.filter((t) => !t.hidden && getComputedStyle(t).display !== 'none').map((t) => t.textContent.replace(/\s*\(.*$/, '').trim()));
+check(visibleTabs.join(' | ') === '0. Shop Breakdown | 1. Locomotive Triage Workbench | 2. Linepoint Shop Truck | 3. Compare 2 Reports | 4. Audit | 5. Unit Map', `tabs renumbered without LRC Email and Shift Compliance (${visibleTabs.join(' | ')})`);
+check(!(await page.isVisible('#kpiComplianceCard')) && !(await page.isVisible('#auditPrevPlanTopBtn')), 'the Shift Compliance card and Audit Prev Plan button are gone');
+await shot('network-tabs.png');
 
 // Unit Map tab: every unit placed over the network, colour groups, location list, Inspector, zoom
 await page.click('.view-tab[data-view="map"]');

@@ -147,6 +147,7 @@ export async function loadFromBuffer(buf, fn, opts = {}) {
 export async function loadBuiltinSample(opts) { clearError(); const embeddedRaw = appState.sample; if (!embeddedRaw?.xlsxBase64) return showError('Sample unavailable.'); await loadFromBuffer(IngestEngine.base64ToArrayBuffer(embeddedRaw.xlsxBase64), embeddedRaw.fileName || 'Trail Only Preformatted Report-Dec 02 2026-1243.xlsx', opts); }
 
 export function switchMainView(v) {
+  if (!LEGACY_NETWORK && RETIRED_VIEWS.has(v)) v = 'explorer';   // tabs Tim retired (see retireOldTabs)
   appState.activeView = v;
   document.querySelectorAll('.view-tab').forEach(t => { const a = t.getAttribute('data-view') === v; t.classList.toggle('active', a); t.setAttribute('aria-selected', a ? 'true' : 'false'); });
   ['calls', 'explorer', 'lrc', 'compliance', 'shoptruck', 'compare', 'accountability', 'map'].forEach(id => { const el = document.getElementById(id === 'shoptruck' ? 'shopTruckView' : id + 'View'); if (el) el.style.display = v === id ? 'block' : 'none'; });
@@ -303,9 +304,30 @@ function wireEvents() {
  * Start the planner. `sample` is the built-in Dec 02 report ({ fileName, xlsxBase64, csvText });
  * `server` is the hosted site's shared plan (fetchSharedState), or null when opened from disk.
  */
+/**
+ * Rebuild: Tim retired the Regional LRC Email and Shift Compliance tabs (the Shop Breakdown lock email and
+ * the Audit tab's next-day check replace them). Their tabs, the Shift Compliance KPI card and the header
+ * Audit Prev Plan button are hidden (the code stays for the legacy parity run), and the remaining tabs are
+ * renumbered 0, 1, 2, ...
+ */
+const RETIRED_VIEWS = new Set(['lrc', 'compliance']);
+function retireOldTabs() {
+  for (const sel of ['.view-tab[data-view="lrc"]', '.view-tab[data-view="compliance"]', '#auditPrevPlanTopBtn', '#kpiComplianceCard']) {
+    const el = document.querySelector(sel);
+    if (el) { el.hidden = true; el.style.display = 'none'; }
+  }
+  let n = 0;
+  document.querySelectorAll('.view-tab').forEach((t) => {
+    if (t.hidden) return;
+    const first = t.firstChild;
+    if (first && first.nodeType === 3) first.nodeValue = first.nodeValue.replace(/^\s*\d+\./, `${n}.`);
+    n++;
+  });
+}
+
 export async function startApp({ sample, server }) {
   if (LEGACY_NETWORK) document.querySelectorAll('[data-rebuild-network]').forEach(el => el.parentNode.removeChild(el));
-  else document.querySelectorAll('[data-legacy-only]').forEach(el => el.parentNode.removeChild(el));
+  else { document.querySelectorAll('[data-legacy-only]').forEach(el => el.parentNode.removeChild(el)); retireOldTabs(); }
   appState.sample = sample;
   const saved = loadPlan();
   if (saved) {

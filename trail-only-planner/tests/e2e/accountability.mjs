@@ -134,10 +134,6 @@ check(/Withdrew the commitment on CN2323/.test(await page.textContent('#accLogBo
 await page.selectOption('#accountabilityPersonFilter', 'Dana Planner');
 check((await page.$$('#accCommitBody tr')).length === 3, 'filter by planner');
 
-// the LRC email tells the shop who committed
-await page.click('.view-tab[data-view="lrc"]');
-await page.click('#lrcShopTabs button[data-lrc-shop="THO"]');
-check(/\[COMMITTED — Dana Planner\]/.test(await page.textContent('#lrcHtmlContainer')), 'the LRC email names who committed');
 await page.click('.view-tab[data-view="accountability"]');
 await page.click('#exportAccountabilityCsvBtn');
 const csv = await page.$eval('#portableTextarea', (t) => t.value);

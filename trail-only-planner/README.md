@@ -221,7 +221,16 @@ to the last synced plan (as of the last Sync, or as loaded when the page opened)
 discarded changes' log entries are dropped too. The page-open read now waits up to 15 s (was 5 s) before
 falling back to this browser's copy.
 
-## Unit Map (tab 7)
+## Retired tabs: LRC Email and Shift Compliance
+
+Tim retired tabs 2 (Regional LRC Email Dispatch) and 3 (Shift Compliance Auditor): the Shop Breakdown lock
+email and the Audit tab's next-day check do their jobs. In the rebuild (`LEGACY_NETWORK` off) `retireOldTabs()`
+in `ui/app.js` hides both tabs, the Shift Compliance KPI card and the header Audit Prev Plan button, and
+renumbers the rest: 0. Shop Breakdown, 1. Triage Workbench, 2. Linepoint Shop Truck, 3. Compare 2 Reports,
+4. Audit, 5. Unit Map. `switchMainView` sends `lrc` / `compliance` to the workbench. The code stays for the
+legacy parity run.
+
+## Unit Map (tab 5, was 7)
 
 `ui/mapView.js` + `core/unitMap.js`. Every unit is drawn at its present station (`STATION_GEO`; a station
 not on file falls back to its state / province point and gets a dashed ring) over the CN network lines
