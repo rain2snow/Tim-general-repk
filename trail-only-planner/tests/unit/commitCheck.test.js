@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { snapshotCommitments, scoreCommitments, countOutcomes, addCheck, missStreak, trackRecord, checkError, describeCheck, buildCommitCheckCsvString, sortedChecks } from '../../src/core/commitCheck.js';
+import { snapshotCommitments, scoreCommitments, countOutcomes, addCheck, missStreak, trackRecord, shopRecord, checkError, describeCheck, buildCommitCheckCsvString, sortedChecks } from '../../src/core/commitCheck.js';
 import { commitmentIndex, describeOps, diffShared, emptyShared, opError, toShared, fromShared } from '../../src/core/shared.js';
 import { IngestEngine } from '../../src/core/ingest.js';
 import { StateVault } from '../../src/core/vault.js';
@@ -49,6 +49,11 @@ describe('next-day commitment check', () => {
     expect(trackRecord([rec])).toEqual([
       { by: 'Bo', total: 2, CLOSED: 0, AT_SHOP: 1, IN_TRANSIT: 0, MISSED: 1, counted: 2, closeRate: 0, compliance: 50 },
       { by: 'Ann', total: 1, CLOSED: 1, AT_SHOP: 0, IN_TRANSIT: 0, MISSED: 0, counted: 1, closeRate: 100, compliance: 100 }]);
+  });
+  it('sums closed notes per committed shop, most closed first', () => {
+    const rs = [{ targetShop: 'MAC', outcome: 'CLOSED' }, { targetShop: 'SYM', outcome: 'CLOSED' }, { targetShop: 'SYM', outcome: 'CLOSED' }, { targetShop: 'SYM', outcome: 'MISSED' }, { targetShop: 'EDM', outcome: 'AT_SHOP' }, { outcome: 'MISSED' }];
+    const r = shopRecord(rs);
+    expect(r.map((x) => [x.shop, x.CLOSED, x.total])).toEqual([['SYM', 2, 3], ['MAC', 1, 1], ['EDM', 0, 1], ['No shop', 0, 1]]);
   });
   it('a unit on a train that has not arrived yet is not counted as missed', () => {
     const late = { ...snap, items: snap.items.map((i) => (i.id === 'CN3066' ? { ...i, train: 'Q11651-02' } : i)) };

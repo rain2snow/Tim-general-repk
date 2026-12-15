@@ -108,6 +108,9 @@ check(/Commitments Checked4/.test(strip) && /Closed2/.test(strip) && /At Shop, N
 const checkRows = await page.$$eval('#accCheckBody tr', (trs) => trs.map((t) => t.textContent));
 check(checkRows.length === 4 && /^CN3066.*Dana Planner.*Missed.*Missed 1 day running.*Q11651-02/.test(checkRows[0]) && /CN5470.*At shop, not closed yet/.test(checkRows[1]) && checkRows.slice(2).every((t) => /Closed.*Off the report/.test(t)), 'each unit is closed, at shop or missed, missed first');
 check(/Dana Planner42101\s*50%/.test(await page.textContent('#accTrackBody')), 'the planner\'s track record');
+const byShop = await page.textContent('#accShopClosed');
+check(/^Closed by shop/.test(byShop) && /2 notes closed$/.test(byShop.trim()), `closed notes summarised by shop (${byShop})`);
+if (shots) { await page.$eval('#accCheckStrip', (e) => e.scrollIntoView({ block: 'center' })); await (await page.$('#accCheckPanel')).screenshot({ path: path.join(shots, 'audit-closed-by-shop.png') }); }
 check(/CN3066.*Missed 1 day running/.test(await page.textContent('#accCommitBody')), 'the missed commitment carries over, flagged');
 check(/Next-day check of Dec 2 commitments against the Dec 3 report: 2 closed, 1 at shop, 1 missed/.test(await page.textContent('#accLogBody')), 'the check is in the activity log');
 await page.evaluate(() => { document.getElementById('accCheckHead').scrollIntoView(); window.scrollBy(0, -330); });

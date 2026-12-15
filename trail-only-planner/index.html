@@ -218,7 +218,7 @@
           <div class="acc-check-tools"><select id="accCheckSelect" class="filter-select" aria-label="Which next-day check"></select><button type="button" class="btn btn-sm" id="exportCheckCsvBtn">Export Check (.csv)</button></div></div>
         <div id="accCheckEmpty" class="empty-state" style="display:none;"><h4>No next-day check yet</h4><div>When the next day&rsquo;s LMS report is loaded, every locomotive committed on this report is checked: <strong>Closed</strong> (gone from the report), <strong>At shop</strong> (at the committed shop, not closed yet) or <strong>Missed</strong> (still on the report and not at the shop).</div></div>
         <div id="accCheckPanel">
-          <div id="accCheckStrip" class="audit-summary-strip"></div>
+          <div id="accCheckStrip" class="audit-summary-strip"></div><div id="accShopClosed" class="acc-shop-closed"></div>
           <div class="acc-check-grid">
             <div class="table-wrap"><table class="data-table interactive-rows" id="accCheckTable"><thead><tr><th>Unit ID</th><th>Committed By</th><th>Outcome</th><th>Committed Shop &amp; Action</th><th>On The Check Report</th><th>Train When Committed</th><th>Defect / Notes</th></tr></thead><tbody id="accCheckBody"></tbody></table></div>
             <div class="table-wrap"><table class="data-table" id="accTrackTable"><thead><tr><th>Planner</th><th class="num">Units</th><th class="num">Closed</th><th class="num">At Shop</th><th class="num" title="On a train that had not arrived: not counted">Late</th><th class="num">Missed</th><th class="num">Closed %</th></tr></thead><tbody id="accTrackBody"></tbody></table></div>

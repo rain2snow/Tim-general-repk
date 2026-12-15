@@ -7,14 +7,33 @@
  */
 import { appState } from './state.js';
 import { escapeHtml } from '../core/format.js';
-import { buildUnitMap, MAP_COLOR_MODES, mapShops, project, bounds, unitGroup } from '../core/unitMap.js';
+import { buildUnitMap, MAP_COLOR_MODES, mapShops, project, unproject, bounds, unitGroup } from '../core/unitMap.js';
+import basemap from '../../data/basemap.json';
 import { SHOP_CODES } from '../core/constants.js';
 import network from '../../data/cn-network-lite.json';
 import { openInspector } from './inspector.js';
 
 const TONE = { red: 'var(--red-ink)', amber: 'var(--amber-ink)', green: 'var(--green-ink)', blue: 'var(--blue-ink)', purple: '#7B4FB8', grey: 'var(--muted)' };
 const SVGNS = 'http://www.w3.org/2000/svg';
-const ui = { mode: 'plan', shop: '', routes: false, hidden: new Set(), place: null, view: null, home: null, wired: false };
+const ui = { mode: 'plan', shop: '', routes: false, hidden: new Set(), place: null, view: null, home: null, wired: false, placing: null };
+
+// Stations a planner placed on the map (per browser). "Copy placed stations" gives the list to bake in.
+const CUSTOM_KEY = 'trail-planner.station-places.v1';
+let custom = null;
+function loadCustom() {
+  if (custom) return custom;
+  try { custom = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}') || {}; } catch { custom = {}; }
+  return custom;
+}
+function saveCustom() { try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom)); } catch { /* private mode */ } }
+
+let basePaths = null;
+function basemapSvg() {
+  if (basePaths) return basePaths;
+  const path = (pts) => 'M' + pts.map((pt) => project(pt).join(',')).join('L') + 'Z';
+  basePaths = `<g class="map-regions">${basemap.regions.map((r) => `<path class="map-region c-${r.c === 'ON' || r.c === 'QC' || r.c === 'AB' || r.c === 'BC' || r.c === 'SK' || r.c === 'MB' || r.c === 'NB' || r.c === 'NS' || r.c === 'PE' || r.c === 'NL' || r.c === 'NT' || r.c === 'NU' || r.c === 'YT' ? 'ca' : 'us'}" d="${path(r.p)}"/>`).join('')}</g><g class="map-lakes">${basemap.lakes.map((l) => `<path class="map-lake" d="${path(l)}"/>`).join('')}</g>`;
+  return basePaths;
+}
 
 let netPaths = null;
 function networkSvg() {
@@ -58,6 +77,18 @@ function wire(root) {
     else if (t.id === 'mapRoutes') { ui.routes = t.checked; renderMapView(); }
   });
   root.addEventListener('click', (e) => {
+    const pl = e.target.closest('[data-map-place-station]');
+    if (pl) { ui.placing = pl.getAttribute('data-map-place-station'); renderMapView(); return; }
+    if (e.target.closest('[data-map-place-cancel]')) { ui.placing = null; renderMapView(); return; }
+    const clr = e.target.closest('[data-map-unplace]');
+    if (clr) { delete loadCustom()[clr.getAttribute('data-map-unplace')]; saveCustom(); renderMapView(); return; }
+    if (e.target.closest('[data-map-copy-places]')) { copyPlaces(e.target.closest('[data-map-copy-places]')); return; }
+    if (ui.placing && e.target.closest('#unitMapSvg') && !root.dragged) {
+      const svg = e.target.closest('#unitMapSvg'), b = svg.getBoundingClientRect(), [x, y, w, h] = ui.view;
+      const k = Math.max(w / b.width, h / b.height), ox = x + (w - b.width * k) / 2, oy = y + (h - b.height * k) / 2;   // xMidYMid meet
+      loadCustom()[ui.placing] = unproject([ox + (e.clientX - b.left) * k, oy + (e.clientY - b.top) * k]);
+      saveCustom(); ui.place = ui.placing; ui.placing = null; renderMapView(); return;
+    }
     const g = e.target.closest('[data-map-group]');
     if (g) { const k = g.getAttribute('data-map-group'); if (ui.hidden.has(k)) ui.hidden.delete(k); else ui.hidden.add(k); renderMapView(); return; }
     const z = e.target.closest('[data-map-zoom]');
@@ -93,6 +124,11 @@ function wire(root) {
   window.addEventListener('pointerup', () => { drag = null; setTimeout(() => { root.dragged = false; }, 0); });
 }
 
+async function copyPlaces(btn) {
+  const text = JSON.stringify(loadCustom(), null, 1);
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied ✓'; } catch { window.prompt('Placed stations (copy this):', text); }
+}
+
 function placeList(place) {
   if (!place) return `<div class="map-side-empty"><strong>Click a location</strong><div class="muted">to list its units. Click a unit to open it in the Inspector.</div><div class="muted" style="margin-top:8px;">Scroll to zoom, drag to move. Click a legend item to hide or show that group.</div></div>`;
   const groups = MAP_COLOR_MODES[ui.mode].groups, order = groups.map((g) => g.key);
@@ -101,7 +137,11 @@ function placeList(place) {
     const g = groups.find((x) => x.key === unitGroup(u, ui.mode));
     return `<li><button type="button" class="map-unit" data-map-unit="${escapeHtml(u.id)}"><span class="map-dot" style="background:${TONE[g.tone]}"></span><strong class="mono">${escapeHtml(u.id)}</strong> <span class="badge">${escapeHtml(u.status || '—')}</span> <span class="muted">${escapeHtml(u.targetShop || 'no shop')}</span><div class="muted map-unit-sub">${u.train ? `On ${escapeHtml(u.train)} → ${escapeHtml(u.canonDest || '?')}` : 'In yard'} · ${escapeHtml(g.label)}</div></button></li>`;
   }).join('');
-  return `<div class="map-side-head"><strong>${escapeHtml(place.name)}</strong><span class="muted">${place.units.length} unit${place.units.length === 1 ? '' : 's'}</span><button type="button" class="btn btn-sm" data-map-close title="Close">✕</button></div><ul class="map-unit-list">${rows}</ul>`;
+  const c = loadCustom();
+  const fix = place.approx
+    ? `<div class="map-place-fix"><strong>Location not on file.</strong> Shown near the middle of its province / state. <button type="button" class="btn btn-sm" data-map-place-station="${escapeHtml(place.key)}">📍 Place on map</button></div>`
+    : (c[place.key] ? `<div class="map-place-fix muted">Placed by hand in this browser. <button type="button" class="btn btn-sm" data-map-place-station="${escapeHtml(place.key)}">Move</button> <button type="button" class="btn btn-sm" data-map-unplace="${escapeHtml(place.key)}">Clear</button></div>` : '');
+  return `<div class="map-side-head"><strong>${escapeHtml(place.name)}</strong><span class="muted">${place.units.length} unit${place.units.length === 1 ? '' : 's'}</span><button type="button" class="btn btn-sm" data-map-close title="Close">✕</button></div>${fix}<ul class="map-unit-list">${rows}</ul>`;
 }
 
 let lastMap = null;
@@ -119,8 +159,8 @@ export function renderMapView() {
   const count = document.getElementById('mapUnitCount');
   const units = appState.plannedUnits || [];
   const groupKeys = MAP_COLOR_MODES[ui.mode].groups.map((g) => g.key).filter((k) => !ui.hidden.has(k));
-  const m = buildUnitMap(units, { mode: ui.mode, shop: ui.shop, groups: new Set(groupKeys) });
-  const all = buildUnitMap(units, { mode: ui.mode, shop: ui.shop });
+  const m = buildUnitMap(units, { mode: ui.mode, shop: ui.shop, groups: new Set(groupKeys), custom: loadCustom() });
+  const all = buildUnitMap(units, { mode: ui.mode, shop: ui.shop, custom: loadCustom() });
   if (count) count.textContent = String(m.shown);
   lastMap = m;
   if (appState.activeView !== 'map') return;   // drawn when the tab opens
@@ -144,10 +184,10 @@ export function renderMapView() {
 <label>Target shop <select id="mapShop" class="select-input">${shopOpts}</select></label>
 <label class="map-check"><input type="checkbox" id="mapRoutes"${ui.routes ? ' checked' : ''}> Train routes to destination</label>
 <span class="map-zoom"><button type="button" class="btn btn-sm" data-map-zoom="in" title="Zoom in">+</button><button type="button" class="btn btn-sm" data-map-zoom="out" title="Zoom out">−</button><button type="button" class="btn btn-sm" data-map-zoom="fit" title="Fit all units">Fit</button></span>
-<span class="muted map-note">${m.shown} unit${m.shown === 1 ? '' : 's'} at ${m.places.length} location${m.places.length === 1 ? '' : 's'}${m.unplaced.length ? ` · ${m.unplaced.length} with no known location` : ''}</span>
+${ui.placing ? `<span class="map-placing">Click the map where <strong>${escapeHtml(ui.placing)}</strong> is <button type="button" class="btn btn-sm" data-map-place-cancel>Cancel</button></span>` : ''}${Object.keys(loadCustom()).length ? `<button type="button" class="btn btn-sm" data-map-copy-places title="Copy the stations placed by hand, to send them in and have them built in">Copy placed stations (${Object.keys(loadCustom()).length})</button>` : ''}<span class="muted map-note">${m.shown} unit${m.shown === 1 ? '' : 's'} at ${m.places.length} location${m.places.length === 1 ? '' : 's'}${m.unplaced.length ? ` · ${m.unplaced.length} with no known location` : ''}</span>
 </div>
 <div class="map-legend">${legend}<span class="map-legend-item static"><span class="map-shop-key"></span>Shop</span><span class="map-legend-item static"><span class="map-route-key"></span>Train → destination</span><span class="map-legend-item static" title="The report station has no coordinates on file, so the units are placed at their state / province"><span class="map-approx-key"></span>Dashed ring: placed by state / province</span></div>
-<div class="map-body"><div class="map-canvas"><svg id="unitMapSvg" xmlns="${SVGNS}" viewBox="${ui.view.join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of units by location"><g class="map-net">${networkSvg()}</g><g class="map-routes">${routes}</g><g class="map-places">${places}</g><g class="map-shops">${shopSvg}</g></svg></div>
+<div class="map-body"><div class="map-canvas${ui.placing ? ' placing' : ''}"><svg id="unitMapSvg" xmlns="${SVGNS}" viewBox="${ui.view.join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of units by location">${basemapSvg()}<g class="map-net">${networkSvg()}</g><g class="map-routes">${routes}</g><g class="map-places">${places}</g><g class="map-shops">${shopSvg}</g></svg></div>
 <aside class="map-side" id="mapSide">${placeList(selected)}</aside></div>`;
   setView(ui.view);
 }

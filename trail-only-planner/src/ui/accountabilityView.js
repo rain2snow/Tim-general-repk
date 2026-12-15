@@ -7,7 +7,7 @@ import { appState } from './state.js';
 import { StateVault } from '../core/vault.js';
 import { buildAccountability, buildAccountabilityCsvString, COMMIT_STATUS_LABELS } from '../core/accountability.js';
 import { unitHistory } from '../core/shared.js';
-import { sortedChecks, countOutcomes, trackRecord, missStreak, buildCommitCheckCsvString, CHECK_LABELS } from '../core/commitCheck.js';
+import { sortedChecks, countOutcomes, trackRecord, missStreak, buildCommitCheckCsvString, CHECK_LABELS, shopRecord } from '../core/commitCheck.js';
 import { escapeHtml, humanActionLabel, humanCategoryLabel, formatStationDisplay, actionBadgeClass } from '../core/format.js';
 
 const KIND_BADGE = { COMMIT: 'badge-green', UNCOMMIT: 'badge-amber', QUICKFIX: 'badge-blue', QUICKFIX_UNDO: 'badge-amber', HOLD: 'badge-blue', HOLD_UNDO: 'badge-amber', SHOP: 'badge-blue', NOTE: '', CAPACITY: '', SETTING: '', REPORT: 'badge-dark', AUDIT: '', CHECK: 'badge-dark', CHECK_CLOSED: 'badge-green', CHECK_AT_SHOP: 'badge-blue', CHECK_MISSED: 'badge-red', CHECK_IN_TRANSIT: 'badge-amber', CALL: 'badge-blue', CALL_UNDO: 'badge-amber', LOCK: 'badge-dark', ETA: 'badge-blue', PLAN: 'badge-blue' };
@@ -108,6 +108,10 @@ function renderCommitCheck(person) {
     `<div class="audit-stat-box"><span class="audit-stat-label">Missed</span><span class="audit-stat-val" style="color:${n.MISSED ? 'var(--red-ink)' : 'var(--ink)'};">${n.MISSED}</span><span class="muted" style="font-size:11px;">Still on the report, not at the shop</span></div>` +
     `<div class="audit-stat-box"><span class="audit-stat-label">Closed Rate</span><span class="audit-stat-val">${n.counted ? n.closeRate + '%' : '—'}</span></div>` +
     `<div class="audit-stat-box"><span class="audit-stat-label">Compliance</span><span class="audit-stat-val">${n.counted ? n.compliance + '%' : '—'}</span><span class="muted" style="font-size:11px;">Closed or at shop, late trains left out</span></div>`;
+
+  const shops = shopRecord(results), closedAll = shops.reduce((s, x) => s + x.CLOSED, 0);
+  const sc = document.getElementById('accShopClosed');
+  if (sc) sc.innerHTML = shops.length ? `<span class="acc-shop-closed-label">Closed by shop</span>${shops.map((x) => `<span class="acc-shop-chip${x.CLOSED ? '' : ' none'}" title="${escapeHtml(x.shop)}: ${x.CLOSED} closed, ${x.AT_SHOP} at shop, ${x.MISSED} missed${x.IN_TRANSIT ? `, ${x.IN_TRANSIT} train not arrived` : ''} of ${x.total} committed"><strong>${escapeHtml(x.shop)}</strong> ${x.CLOSED}<span class="muted">/${x.total}</span></span>`).join('')}<span class="muted acc-shop-closed-total">${closedAll} note${closedAll === 1 ? '' : 's'} closed</span>` : '';
 
   const order = { MISSED: 0, IN_TRANSIT: 1, AT_SHOP: 2, CLOSED: 3 };
   results.sort((a, b) => String(b.check.toDate).localeCompare(String(a.check.toDate)) || (order[a.outcome] - order[b.outcome]) || (a.id < b.id ? -1 : 1));

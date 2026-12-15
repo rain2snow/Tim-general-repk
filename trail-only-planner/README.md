@@ -221,6 +221,11 @@ to the last synced plan (as of the last Sync, or as loaded when the page opened)
 discarded changes' log entries are dropped too. The page-open read now waits up to 15 s (was 5 s) before
 falling back to this browser's copy.
 
+## Audit: closed by shop
+
+Under the next-day check's summary boxes, **Closed by shop** lists each committed shop as closed / committed
+(`shopRecord` in `core/commitCheck.js`), most closed first, for the selected check and planner filter.
+
 ## Retired tabs: LRC Email and Shift Compliance
 
 Tim retired tabs 2 (Regional LRC Email Dispatch) and 3 (Shift Compliance Auditor): the Shop Breakdown lock
@@ -241,6 +246,16 @@ no slot), Unit status (dead / DH-LH-SS / on a train / in a yard) or Defect type 
 inspection / other). Filter by target shop, click legend items to hide groups, optional dashed lines from
 on-train units to their destination. Scroll or +/− to zoom, drag to move, Fit to reset. Clicking a location
 lists its units; a unit opens the Inspector. View settings are not saved or shared. Removed in legacy mode.
+
+**Underlay and locations.** Under the rail lines sits a province / state map with the large lakes
+(`data/basemap.json`, Natural Earth 1:50m, public domain, built by `scripts/build-basemap.py`). A station not
+in `STATION_GEO` is placed, in order, from `core/stationExtra.js` (hand-placed CN stations and sidings,
+about ±10 km), then the places gazetteer (`data/places.json`, GeoNames cities1000, CC BY 4.0, built by
+`scripts/build-places.py`; exact name, or the largest place starting with a 9-letter cut name), see
+`core/placeLookup.js`. Anything left sits near its province / state centre with a dashed ring, one circle
+per station; **📍 Place on map** in its list lets a planner click where it is (kept per browser in
+`trail-planner.station-places.v1`), and **Copy placed stations** copies them so they can be built into
+`stationExtra.js`. The lookup is used by the map only; the nearest-shop fallback is unchanged.
 
 ## Manual ETA window override
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildUnitMap, unitGroup, stationPoint, project, bounds, MAP_COLOR_MODES } from '../../src/core/unitMap.js';
+import { buildUnitMap, unitGroup, stationPoint, project, unproject, bounds, MAP_COLOR_MODES } from '../../src/core/unitMap.js';
 import { plan, baseState } from './helpers.js';
 
 const units = plan().units;
@@ -35,9 +35,18 @@ describe('unit map', () => {
   });
   it('station points fall back to the state / province', () => {
     expect(stationPoint('NOWHERE ON').approx).toBe(true);
+    expect(stationPoint('NOWHERE ON').pt).toEqual(stationPoint('NOWHERE ON').pt);   // stable offset
+    expect(stationPoint('NOWHERE ON').pt).not.toEqual(stationPoint('ELSEWHEREON').pt);
+    expect(stationPoint('MOOJAW SK')).toMatchObject({ approx: false, how: 'extra' });
+    expect(stationPoint('WAINWRIGHAB')).toMatchObject({ approx: false, how: 'place-prefix' });
+    expect(stationPoint('ELKHART IN')).toMatchObject({ approx: false, how: 'place' });
+    expect(stationPoint('NOWHERE ON', { 'NOWHERE ON': [45, -80] })).toMatchObject({ pt: [45, -80], how: 'planner' });
     expect(stationPoint('')).toBe(null);
     const [x0, y0, x1, y1] = bounds([[49.9, -97.1], [41.6, -87.7]]);
     expect(x0).toBeLessThan(x1); expect(y0).toBeLessThan(y1);
     expect(project([49, -97])[1]).toBeLessThan(project([41, -97])[1]);
+    expect(unproject(project([49.86, -97.04]))).toEqual([49.86, -97.04]);
+    const m = buildUnitMap(units);
+    expect(m.places.filter((p) => p.approx).length).toBeLessThan(30);   // every station is its own place now
   });
 });

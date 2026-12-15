@@ -6,6 +6,7 @@
  */
 import { SHOP_GEO, STATION_GEO } from './stationGeo.js';
 import { STATE_POINT } from './nearestShop.js';
+import { lookupStation } from './placeLookup.js';
 
 /** Colour groups per "colour by" choice, in legend order. `tone` names a theme colour (mapView.js). */
 export const MAP_COLOR_MODES = {
@@ -63,12 +64,27 @@ export function unitGroup(u, mode = 'plan') {
   return 'LATER';
 }
 
-/** [lat, lon] of a station, and whether it is only the state / province point. -> { pt, approx } | null */
-export function stationPoint(st) {
+/** Small fixed offset (up to ~0.7°) so unplaced stations of one province do not sit on top of each other. */
+function jitter(st, [la, lo]) {
+  let h = 0;
+  for (const ch of String(st)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const a = (h % 360) * Math.PI / 180, r = 0.25 + ((h >>> 9) % 50) / 100;
+  return [Math.round((la + r * Math.sin(a) * 0.6) * 100) / 100, Math.round((lo + r * Math.cos(a)) * 100) / 100];
+}
+
+/**
+ * [lat, lon] of a station. Order: the console's station table, a place set by a planner on the map
+ * (`custom`), the hand-placed / gazetteer lookup, then the province / state point (approx: true).
+ * -> { pt, approx, how } | null
+ */
+export function stationPoint(st, custom = null) {
   if (!st) return null;
-  if (STATION_GEO[st]) return { pt: STATION_GEO[st], approx: false };
-  const s = STATE_POINT[String(st).slice(-2)];
-  return s ? { pt: s, approx: true } : null;
+  if (STATION_GEO[st]) return { pt: STATION_GEO[st], approx: false, how: 'table' };
+  if (custom && Array.isArray(custom[st])) return { pt: custom[st], approx: false, how: 'planner' };
+  const l = lookupStation(st);
+  if (l) return { pt: l.pt, approx: false, how: l.how };
+  const code = String(st).slice(-2), s = STATE_POINT[code === 'PQ' ? 'QC' : code];
+  return s ? { pt: jitter(st, s), approx: true, how: 'state' } : null;
 }
 
 /**
@@ -77,7 +93,7 @@ export function stationPoint(st) {
  * known destination: { id, from, to, group }. `unplaced` are units with no usable location.
  * Options: mode (colour by), shop (only units whose target shop is this), groups (Set of group keys to keep).
  */
-export function buildUnitMap(units, { mode = 'plan', shop = '', groups = null } = {}) {
+export function buildUnitMap(units, { mode = 'plan', shop = '', groups = null, custom = null } = {}) {
   const order = MAP_COLOR_MODES[mode].groups.map((g) => g.key);
   const places = new Map(), routes = [], unplaced = [];
   let shown = 0;
@@ -86,15 +102,16 @@ export function buildUnitMap(units, { mode = 'plan', shop = '', groups = null } 
     const group = unitGroup(u, mode);
     if (groups && !groups.has(group)) continue;
     shown++;
-    const here = stationPoint(u.canonPresent) || (u.train ? stationPoint(u.canonDest) : null);
+    const pres = stationPoint(u.canonPresent, custom);
+    const here = pres || (u.train ? stationPoint(u.canonDest, custom) : null);
     if (!here) { unplaced.push(u); continue; }
-    const key = here.approx ? `~${String(u.canonPresent || u.canonDest).slice(-2)}` : (STATION_GEO[u.canonPresent] ? u.canonPresent : u.canonDest);
+    const key = pres ? u.canonPresent : u.canonDest;
     let p = places.get(key);
-    if (!p) { p = { key, name: here.approx ? `${key.slice(1)} (location not on file)` : key, pt: here.pt, approx: here.approx, units: [], counts: {} }; places.set(key, p); }
+    if (!p) { p = { key, name: here.approx ? `${key} (location not on file)` : key, pt: here.pt, approx: here.approx, how: here.how, units: [], counts: {} }; places.set(key, p); }
     p.units.push(u);
     p.counts[group] = (p.counts[group] || 0) + 1;
     if (u.train && u.canonDest && u.canonDest !== u.canonPresent) {
-      const to = stationPoint(u.canonDest);
+      const to = stationPoint(u.canonDest, custom);
       if (to && (to.pt[0] !== here.pt[0] || to.pt[1] !== here.pt[1])) routes.push({ id: u.id, from: here.pt, to: to.pt, group });
     }
   }
@@ -104,6 +121,9 @@ export function buildUnitMap(units, { mode = 'plan', shop = '', groups = null } 
   const legend = MAP_COLOR_MODES[mode].groups.map((g) => ({ ...g, count: list.reduce((n, p) => n + (p.counts[g.key] || 0), 0) + unplaced.filter((u) => unitGroup(u, mode) === g.key).length }));
   return { places: list, routes, unplaced, shown, legend };
 }
+
+/** Inverse of project(): map units -> [lat, lon] (2 decimals). */
+export const unproject = ([x, y]) => [Math.round(-y / KY * 100) / 100, Math.round(x / KX * 100) / 100];
 
 /** Shops with coordinates, for the map. */
 export const mapShops = () => Object.entries(SHOP_GEO).map(([code, pt]) => ({ code, pt }));

@@ -109,6 +109,21 @@ export function trackRecord(list) {
     .sort((a, b) => (b.total - a.total) || a.by.localeCompare(b.by));
 }
 
+/**
+ * Per committed shop over the given results: [{ shop, total, CLOSED, AT_SHOP, MISSED, IN_TRANSIT, closeRate }],
+ * most notes closed first (the Audit tab's "Closed by shop" summary).
+ */
+export function shopRecord(results) {
+  const per = new Map();
+  for (const r of results || []) {
+    const k = r.targetShop || 'No shop';
+    if (!per.has(k)) per.set(k, []);
+    per.get(k).push(r);
+  }
+  return [...per.entries()].map(([shop, rs]) => Object.assign({ shop }, countOutcomes(rs)))
+    .sort((a, b) => (b.CLOSED - a.CLOSED) || (b.total - a.total) || a.shop.localeCompare(b.shop));
+}
+
 /** Why a `checks` op value is malformed, or ''. */
 export function checkError(key, v) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return 'checks key must be the report date (YYYY-MM-DD).';

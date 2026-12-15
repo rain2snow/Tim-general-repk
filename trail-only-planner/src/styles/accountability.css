@@ -81,7 +81,15 @@ tr.acc-missed td { background: var(--red-bg); }
 .map-canvas { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-alt); overflow: hidden; height: min(68vh, 680px); }
 #unitMapSvg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
 #unitMapSvg:active { cursor: grabbing; }
-.map-line { fill: none; stroke: var(--border); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.map-region { stroke: var(--surface); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.map-region.c-ca { fill: #E4E8DF; }
+.map-region.c-us { fill: #ECE9E1; }
+.map-lake { fill: #C9DDEB; stroke: none; }
+.map-canvas { background: #D6E6F2; }
+.map-canvas.placing #unitMapSvg { cursor: crosshair; }
+.map-placing { background: var(--amber-bg); border: 1px solid var(--amber-border); color: var(--amber-ink); border-radius: var(--radius); padding: 3px 8px; }
+.map-place-fix { padding: var(--space-2) var(--space-3); font-size: 12px; border-bottom: 1px solid var(--border); background: var(--amber-bg); }
+.map-line { fill: none; stroke: #8E8A80; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .map-line.main { stroke: var(--muted); stroke-opacity: 0.55; stroke-width: 1.6; }
 .map-line.rights { stroke-dasharray: 3 3; }
 .map-route { stroke-width: 1.4; stroke-dasharray: 5 4; stroke-opacity: 0.75; vector-effect: non-scaling-stroke; }
@@ -104,3 +112,11 @@ tr.acc-missed td { background: var(--red-bg); }
 .map-unit .map-dot { margin-right: 6px; }
 .map-unit-sub { font-size: 11px; margin-top: 2px; }
 @media (max-width: 1100px) { .map-body { grid-template-columns: 1fr; } .map-side { height: auto; max-height: 50vh; } }
+
+/* Audit: closed notes by committed shop */
+.acc-shop-closed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: var(--space-2) 0 var(--space-3); font-size: 12px; }
+.acc-shop-closed:empty { display: none; }
+.acc-shop-closed-label { font-weight: 700; margin-right: 4px; }
+.acc-shop-chip { border: 1px solid var(--green-border); background: var(--green-bg); color: var(--green-ink); border-radius: 999px; padding: 2px 10px; }
+.acc-shop-chip.none { border-color: var(--border); background: var(--surface); color: var(--muted); }
+.acc-shop-closed-total { margin-left: 4px; }
