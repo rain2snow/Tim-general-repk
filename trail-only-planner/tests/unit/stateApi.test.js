@@ -58,6 +58,40 @@ describe('api/state', () => {
   });
 });
 
+describe('api/state sync history and rollback', () => {
+  it('keeps the plan of each of the last 5 syncs, one extra write per sync', async () => {
+    const e = env();
+    const w0 = e.TRAIL_KV.writes;
+    await call(stateApi, e, 'PATCH', { by: 'Ann', ops: [{ coll: 'overrides', key: 'CN1', value: { confirmedAddressed: true } }], entries: [] });
+    expect(e.TRAIL_KV.writes - w0).toBe(2);   // the plan and its history slot
+    for (let i = 2; i <= 7; i++) await call(stateApi, e, 'PATCH', commit('CN' + i, i % 2 ? 'Ann' : 'Bo'));
+    const h = await (await call(stateApi, e, 'GET', undefined, 'http://x/api/state?history=1')).json();
+    expect(h.rev).toBe(7);
+    expect(h.states.map((x) => x.rev)).toEqual([7, 6, 5, 4, 3]);
+    expect(h.states[0]).toMatchObject({ by: 'Ann', committed: 7, overrides: 7 });
+  });
+  it('rolls back to a kept sync as a new revision, logged, and can be undone', async () => {
+    const e = env();
+    for (let i = 1; i <= 3; i++) await call(stateApi, e, 'PATCH', commit('CN' + i));
+    const r = await (await call(stateApi, e, 'POST', { by: 'Tim' }, 'http://x/api/state?rollback=1')).json();
+    expect(r.rev).toBe(4);
+    expect(Object.keys(r.state.overrides)).toEqual(['CN1']);
+    const got = await (await call(stateApi, e)).json();
+    expect(got).toMatchObject({ rev: 4, by: 'Tim' });
+    const log = await (await call(activityApi, e, 'GET', undefined, 'http://x/api/activity')).json();
+    expect(log.entries.at(-1)).toMatchObject({ by: 'Tim', kind: 'ROLLBACK' });
+    expect(log.entries.at(-1).text).toMatch(/back to sync #1/);
+    const undo = await (await call(stateApi, e, 'POST', { by: 'Tim' }, 'http://x/api/state?rollback=3')).json();
+    expect(Object.keys(undo.state.overrides)).toEqual(['CN1', 'CN2', 'CN3']);
+  });
+  it('refuses a sync that is no longer kept', async () => {
+    const e = env();
+    for (let i = 1; i <= 6; i++) await call(stateApi, e, 'PATCH', commit('CN' + i));
+    expect((await call(stateApi, e, 'POST', { by: 'Tim' }, 'http://x/api/state?rollback=1')).status).toBe(404);
+    expect((await call(stateApi, e, 'POST', { by: 'Tim' }, 'http://x/api/state?rollback=junk')).status).toBe(404);
+  });
+});
+
 describe('api/activity', () => {
   it('lists who changed what, oldest first, stamped by the server', async () => {
     const e = env();

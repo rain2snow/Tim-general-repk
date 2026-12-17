@@ -139,6 +139,35 @@ await bo.waitForSelector('#updateBanner', { timeout: 3000 }).catch(() => null);
 check(/v9\.9\.999/.test((await bo.textContent('#updateBanner').catch(() => '')) || ''), 'a newer deployed build shows the reload offer');
 if (shots) await bo.screenshot({ path: path.join(shots, 'hosted-update-banner.png') });
 
+// ⟲ History: roll the shared plan back to an earlier sync, then undo it
+const apiHist = ann.apiCalls.length;
+await ann.click('#syncHistoryBtn');
+await ann.waitForSelector('#syncHistoryModal.open .sync-hist-table');
+check(ann.apiCalls.slice(apiHist).join(',') === 'GET /api/state', `opening History reads the list once (${ann.apiCalls.slice(apiHist).join(',')})`);
+const histRows = await ann.$$eval('#syncHistoryModal tbody tr', (trs) => trs.map((t) => t.textContent));
+const before = await serverState();
+check(histRows.length >= 2 && histRows.length <= 5 && /Current/.test(histRows[0]) && histRows[0].startsWith(`#${before.rev}`), `History lists up to 5 syncs, newest marked current (${histRows.length})`);
+if (shots) await (await ann.$('#syncHistoryModal .modal-card')).screenshot({ path: path.join(shots, 'hosted-sync-history.png') });
+const target = Number(await ann.getAttribute('#syncHistoryModal [data-hist-restore]', 'data-hist-restore'));
+const kept = JSON.parse(pages.kv.values.get(`hist:${target % 5}`));
+ann.once('dialog', (d) => d.accept());
+await ann.click(`#syncHistoryModal [data-hist-restore="${target}"]`);
+await ann.waitForSelector('#syncHistoryModal.open', { state: 'detached', timeout: 3000 }).catch(() => null);
+await ann.waitForFunction(() => !document.getElementById('syncHistoryModal').classList.contains('open'));
+const after = await serverState();
+check(after.rev === before.rev + 1 && JSON.stringify(after.state) === JSON.stringify(kept.state) && after.by === 'Ann', `restoring sync #${target} makes it the shared plan as a new sync (#${after.rev})`);
+check(/^Shared with everyone/.test(await ann.textContent('#syncBadge')), 'after the restore nothing is pending in this window');
+await sync(bo);
+await bo.click('.view-tab[data-view="accountability"]');
+check(new RegExp(`Rolled the shared plan back to sync #${target}`).test(await bo.textContent('#accLogBody')), 'the other planner gets the restored plan and the log line');
+await ann.click('#syncHistoryBtn');
+await ann.waitForSelector(`#syncHistoryModal [data-hist-restore="${before.rev}"]`);
+ann.once('dialog', (d) => d.accept());
+await ann.click(`#syncHistoryModal [data-hist-restore="${before.rev}"]`);
+await ann.waitForFunction(() => !document.getElementById('syncHistoryModal').classList.contains('open'));
+check(JSON.stringify((await serverState()).state) === JSON.stringify(before.state), 'the restore can be undone from the same list');
+await sync(bo);
+
 // ⬇ Offline copy: the page exactly as served, and no shared-plan call
 const apiBefore = ann.apiCalls.length;
 const [offDl] = await Promise.all([ann.waitForEvent('download'), ann.click('#offlineCopyBtn')]);

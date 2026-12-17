@@ -342,3 +342,14 @@ hosted site it fetches the page as served (same login, not a KV call); opened fr
 was before the app drew anything (taken when the module loads, which `main.js` imports first). The copy holds
 the app and the built-in Dec 02 sample, not this browser's plan or the shared plan: move those with
 Shift Handoff (.json). Rebuild only.
+
+## ⟲ History: roll back a sync (hosted)
+
+Next to ⇅ Sync and ↺ Revert. Every Sync that changes the shared plan also saves it in a ring of 5 KV keys
+`hist:<rev % 5>` (value `{ rev, savedAt, by, state }`, metadata `{ rev, savedAt, by, file, date, committed,
+notes, overrides }` from `historySummary`). That is one more KV write per Sync and nothing else automatic.
+Opening ⟲ History does one `GET api/state?history=1` (a KV list of `hist:`) and lists the kept syncs newest
+first, the current one marked. **Restore** (`POST api/state?rollback=<rev>`, `rollbackTo` in `ui/sharedState.js`)
+writes that plan back as a new revision (so other planners get it on their next Sync), saves it in the ring and
+logs a `ROLLBACK` entry; a restore can be undone from the same list. It is refused while the window has unsynced
+changes (Sync or ↺ Revert first). `ui/syncHistory.js` draws the list.

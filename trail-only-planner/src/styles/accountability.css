@@ -172,3 +172,9 @@ body.map-full-open { overflow: hidden; }
 .perf-bar .perf-closed { background: var(--green-ink); }
 .perf-bar .perf-atshop { background: var(--blue-ink); }
 .perf-bar .perf-late { background: var(--amber-border); }
+
+/* ⟲ Sync history */
+.sync-hist-warn { background: var(--amber-bg); border: 1px solid var(--amber-border); color: var(--amber-ink); border-radius: var(--radius); padding: 8px 10px; font-size: 12px; }
+.sync-hist-table tr.current td { background: var(--green-bg); }
+.sync-hist-head { flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.sync-hist-table td.nowrap { white-space: nowrap; }

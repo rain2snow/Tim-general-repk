@@ -5,11 +5,16 @@
 //   state                    { rev, savedAt, by, state }, metadata { rev }
 //   log:<ISO at>:<rev>:<id>  { at, by, rev, entries: [{ id, unit, kind, text }] }, one key per PATCH
 //                            (also in the key's metadata when it fits in 1 KB, so listing a day is cheap)
+//   hist:<rev % 5>           the plan as saved by each of the last 5 syncs { rev, savedAt, by, state },
+//                            metadata { rev, savedAt, by, ...historySummary } (one more write per sync)
 // GET            -> { rev, savedAt, by, state } or { rev: 0, state: null }; ?since=<rev> -> 204 when unchanged
+// GET ?history=1 -> { rev, states: [{ rev, savedAt, by, file, date, committed, notes, overrides }] }, newest
+//                   first (one KV list; only when a planner opens ⟲ History)
+// POST ?rollback=<rev> { by } -> makes that saved plan the shared plan again as a new rev, logs it -> { rev, state }
 // PATCH { by, ops, entries } applies the ops (src/core/shared.js), bumps rev, logs the entries -> { rev, state }.
 // KV has no compare-and-swap: two PATCHes at the same instant can lose one op. Ops are per key (one unit,
 // one shop), so the window is small. The login middleware runs first.
-import { applyOps, emptyShared, opError, LOG_KINDS } from '../../src/core/shared.js';
+import { applyOps, emptyShared, opError, LOG_KINDS, HISTORY_KEEP, historySummary } from '../../src/core/shared.js';
 
 const KEY = 'state';
 const MAX_BODY = 1024 * 1024;
@@ -34,12 +39,50 @@ export function bodyError(msg) {
   return '';
 }
 
+const histKey = (rev) => `hist:${rev % HISTORY_KEEP}`;
+
+/** Save the shared plan as written by a sync, in its history slot. */
+async function putHistory(kv, out) {
+  await kv.put(histKey(out.rev), JSON.stringify(out), { metadata: Object.assign({ rev: out.rev, savedAt: out.savedAt, by: out.by }, historySummary(out.state)) });
+}
+
+async function putLog(kv, at, by, rev, entries) {
+  const entry = { at, by, rev, entries };
+  const body = JSON.stringify(entry);
+  // a random suffix: two PATCHes in the same millisecond that read the same rev keep both entries
+  const key = `log:${at}:${rev}:${Math.random().toString(36).slice(2, 8)}`;
+  await kv.put(key, body, new TextEncoder().encode(body).length <= META_MAX ? { metadata: entry } : {});
+}
+
 export async function onRequest({ request, env }) {
   const kv = env.TRAIL_KV;
   if (!kv) return json({ error: 'TRAIL_KV is not bound for this deployment.' }, 503);
 
+  const url = new URL(request.url);
+  if (request.method === 'GET' && url.searchParams.get('history')) {
+    const [{ keys }, cur] = await Promise.all([kv.list({ prefix: 'hist:' }), kv.getWithMetadata(KEY)]);
+    const states = keys.map((k) => k.metadata).filter((m) => m && typeof m.rev === 'number').sort((a, b) => b.rev - a.rev);
+    return json({ rev: (cur.metadata && cur.metadata.rev) || 0, states });
+  }
+
+  if (request.method === 'POST' && url.searchParams.has('rollback')) {
+    const want = Number(url.searchParams.get('rollback'));
+    let msg = {};
+    try { msg = JSON.parse((await request.text()) || '{}') || {}; } catch { return json({ error: 'Not JSON.' }, 400); }
+    const h = Number.isInteger(want) && want > 0 ? await kv.get(histKey(want), 'json') : null;
+    if (!h || h.rev !== want) return json({ error: `Sync #${want} is no longer kept (only the last ${HISTORY_KEEP} are).` }, 404);
+    const by = String(msg.by || '').trim().slice(0, 60) || 'unknown', at = new Date().toISOString();
+    const cur = (await kv.get(KEY, 'json')) || { rev: 0 };
+    const out = { rev: cur.rev + 1, savedAt: at, by, state: h.state || emptyShared() };
+    await kv.put(KEY, JSON.stringify(out), { metadata: { rev: out.rev } });
+    await putHistory(kv, out);
+    const when = String(h.savedAt || '').replace('T', ' ').slice(0, 16);
+    await putLog(kv, at, by, out.rev, [{ id: Math.random().toString(36).slice(2, 12), unit: null, kind: 'ROLLBACK', text: `Rolled the shared plan back to sync #${want} (${h.by || 'unknown'}, ${when} UTC)` }]);
+    return json({ rev: out.rev, state: out.state });
+  }
+
   if (request.method === 'GET') {
-    const since = new URL(request.url).searchParams.get('since');
+    const since = url.searchParams.get('since');
     const { value, metadata } = await kv.getWithMetadata(KEY);
     if (!value) return json({ rev: 0, state: null });
     if (since != null && metadata && metadata.rev <= Number(since)) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
@@ -65,14 +108,9 @@ export async function onRequest({ request, env }) {
     if (msg.ops.length) {
       out = { rev: cur.rev + 1, savedAt: at, by, state: applyOps(cur.state || emptyShared(), msg.ops) };
       await kv.put(KEY, JSON.stringify(out), { metadata: { rev: out.rev } });
+      await putHistory(kv, out);
     }
-    if (entries.length) {
-      const entry = { at, by, rev: out.rev, entries };
-      const body = JSON.stringify(entry);
-      // a random suffix: two PATCHes in the same millisecond that read the same rev keep both entries
-      const key = `log:${at}:${out.rev}:${Math.random().toString(36).slice(2, 8)}`;
-      await kv.put(key, body, new TextEncoder().encode(body).length <= META_MAX ? { metadata: entry } : {});
-    }
+    if (entries.length) await putLog(kv, at, by, out.rev, entries);
     return json({ rev: out.rev, state: out.state });
   }
 

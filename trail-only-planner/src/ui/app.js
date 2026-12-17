@@ -33,6 +33,7 @@ import { loadPlan } from './persist.js';
 import { initIdentity, plannerName } from './identity.js';
 import { renderMapView, showMapTab } from './mapView.js';
 import { downloadOfflineCopy } from './offlineCopy.js';
+import { openSyncHistory } from './syncHistory.js';
 import { initSync, noteChange, flushNow, pollNow, syncNow, pendingCount, resetLogged, sync, syncLabel, revertAll } from './sharedState.js';
 
 /** Put "committed by / at" from the accountability log on each committed unit (u.commitment). */
@@ -70,6 +71,12 @@ function renderSync() {
       revertAll();
     });
     btn.insertAdjacentElement('afterend', rev);
+    const hist = document.createElement('button');
+    hist.type = 'button'; hist.id = 'syncHistoryBtn'; hist.className = 'btn btn-dark';
+    hist.title = 'Roll the shared plan back to one of the last 5 syncs';
+    hist.textContent = '⟲ History';
+    hist.addEventListener('click', () => openSyncHistory());
+    rev.insertAdjacentElement('afterend', hist);
   }
   const n = pendingCount();
   const rev = document.getElementById('revertBtn');

@@ -222,4 +222,19 @@ export function mergeLogs(a, b, max = 5000) {
 
 /** Every kind of accountability log entry; api/state rejects any other. Add a new kind here when a describe function makes one. */
 export const LOG_KINDS = ['COMMIT', 'UNCOMMIT', 'QUICKFIX', 'QUICKFIX_UNDO', 'HOLD', 'HOLD_UNDO', 'SHOP', 'NOTE', 'CAPACITY', 'SETTING', 'REPORT', 'AUDIT', 'RESET',
-  'CHECK', 'CHECK_CLOSED', 'CHECK_AT_SHOP', 'CHECK_IN_TRANSIT', 'CHECK_MISSED', 'CALL', 'CALL_UNDO', 'LOCK', 'ETA', 'PLAN'];
+  'CHECK', 'CHECK_CLOSED', 'CHECK_AT_SHOP', 'CHECK_IN_TRANSIT', 'CHECK_MISSED', 'CALL', 'CALL_UNDO', 'LOCK', 'ETA', 'PLAN', 'ROLLBACK'];
+
+/** Synced plans kept on the server for ⟲ Sync history (one KV key per slot, a ring of this many). */
+export const HISTORY_KEEP = 5;
+
+/** A short description of a shared state for the sync history list (fits in KV key metadata). */
+export function historySummary(sh) {
+  const s = sh || emptyShared(), ovs = Object.values(s.overrides || {});
+  return {
+    file: (s.report && s.report.current && s.report.current.fileName) || null,
+    date: (s.settings && s.settings.anchorDate) || null,
+    committed: ovs.filter((o) => o && o.confirmedAddressed === true).length,
+    notes: ovs.filter((o) => o && o.plannerNote).length,
+    overrides: ovs.length
+  };
+}

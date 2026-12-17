@@ -227,6 +227,42 @@ export function revertAll() {
   return n;
 }
 
+/** ⟲ History: the plans saved by the last few syncs (one KV list, only when the planner opens it). */
+export async function loadHistory() {
+  const res = await fetch(`${API}?history=1`, { cache: 'no-store' });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+  return body;
+}
+
+/**
+ * Make an earlier sync's plan the shared plan again (a new revision for everyone, logged on the server).
+ * Refused while this window has unsynced changes, so nothing is lost without the planner seeing it.
+ */
+export async function rollbackTo(r) {
+  if (!sync.hosted) throw new Error('Only on the hosted site.');
+  await flushNow();
+  if (pendingCount()) throw new Error('Sync or Revert your unsynced changes first.');
+  sync.status = 'saving'; hooks.renderSync();
+  try {
+    const res = await fetch(`${API}?rollback=${encodeURIComponent(r)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ by: plannerName() || 'unknown' }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+    remote = null;
+    base = body.state || emptyShared(); rev = body.rev; saveBase({ rev, state: base });
+    setLocal(base);
+    logged = toShared(appState);
+    savePlan(appState);
+    sync.status = 'ok'; sync.at = new Date(); sync.error = '';
+    await pullLog();
+    hooks.recompute({ fromSync: true });
+    return body.rev;
+  } catch (err) {
+    sync.status = 'offline'; sync.error = err.message || String(err);
+    throw err;
+  } finally { hooks.renderSync(); }
+}
+
 /** Hosted: unsynced changes would be lost with this window (e.g. a private window), so ask before it closes. */
 let leaving = false;
 export const allowLeave = () => { leaving = true; };
