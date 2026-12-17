@@ -1,0 +1,22 @@
+/* Brand kit colour, spacing and type tokens (PROJECT.md v1.4: Ink #202124, Surface Alt #EEEEEE, Border #DADCE0, Chrome Mid #9A9A9A). */
+:root {
+  --ink: #202124;
+  --surface-alt: #EEEEEE;
+  --border: #DADCE0;
+  --chrome-mid: #9A9A9A;
+  --bg: #F5F6F7;
+  --surface: #FFFFFF;
+  --muted: #52565B;
+  --ink-inverse: #FFFFFF;
+  --red-bg: #FEF2F2; --red-border: #FECACA; --red-ink: #991B1B;
+  --amber-bg: #FFFBEB; --amber-border: #FDE68A; --amber-ink: #92400E;
+  --green-bg: #F0FDF4; --green-border: #BBF7D0; --green-ink: #166534;
+  --blue-bg: #EFF6FF; --blue-border: #BFDBFE; --blue-ink: #1E40AF;
+  --radius-sm: 4px; --radius: 6px; --radius-lg: 8px;
+  --shadow-sm: 0 1px 2px rgba(32, 33, 36, 0.06);
+  --shadow-md: 0 4px 12px rgba(32, 33, 36, 0.12);
+  --shadow-drawer: -4px 0 20px rgba(32, 33, 36, 0.16);
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+}
