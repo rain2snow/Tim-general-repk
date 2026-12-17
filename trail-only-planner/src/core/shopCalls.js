@@ -8,7 +8,7 @@
  *   { date, shops: { SYM: { by, at }, CHI: { by, at }, ... }, lock?: { by, at, fileName, items: [...] } }
  * Shop keys are LRC tab keys, so WCT + KIR are one call (CHI). Pure: browser, Node and the Pages Function.
  */
-import { SHOP_CODES, LRC_GROUPS, DAY_SHORT_LABELS } from './constants.js';
+import { SHOP_CODES, LRC_GROUPS, DAY_SHORT_LABELS, CALL_REGIONS } from './constants.js';
 import { isPhysicallyAtShop, TriageAllocator } from './allocate.js';
 import { snapshotCommitments } from './commitCheck.js';
 import { SHOP_GEO, STATION_GEO } from './stationGeo.js';
@@ -18,16 +18,22 @@ import { escapeHtml, csvEscape, humanActionLabel, humanCategoryLabel, formatStat
 export const CALLS_KEEP = 30;
 const MAX_ITEMS = 2000;
 
-/** Call keys in call order: each shop, with an LRC group (WCT + KIR) as one call where its first shop is. */
+/**
+ * Call keys in call order: region by region (CALL_REGIONS: South, West, East), shops in their region's order,
+ * with an LRC group (WCT + KIR) as one call where its first shop is.
+ */
 export function callKeys() {
   const out = [];
-  for (const c of SHOP_CODES) {
+  for (const c of CALL_REGIONS.flatMap((r) => r.shops).concat(SHOP_CODES)) {
+    if (!SHOP_CODES.includes(c)) continue;
     const g = Object.keys(LRC_GROUPS).find((k) => LRC_GROUPS[k].shops.includes(c));
     const k = g || c;
     if (!out.includes(k)) out.push(k);
   }
   return out;
 }
+/** Region of a call key ('CHI' -> South), or null. */
+export const callRegion = (key) => CALL_REGIONS.find((r) => r.shops.includes(callShops(key)[0])) || null;
 export const callShops = (key) => (LRC_GROUPS[key] ? LRC_GROUPS[key].shops.slice() : [key]);
 export const callLabel = (key, shopConfigs) => (LRC_GROUPS[key] ? `${LRC_GROUPS[key].label} — ${LRC_GROUPS[key].name}` : `${key} — ${shopConfigs && shopConfigs[key] ? shopConfigs[key].name : key}`);
 

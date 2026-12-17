@@ -106,7 +106,9 @@ locomotive committed on the outgoing report is scored against the new one (`src/
 The app opens on **0. Shop Breakdown** (formerly Shop Calls; each row shows the unit's status, e.g. LD, and its current location; shop truck candidates show their arrival and are sorted by it: in a yard now, then by train ETA, no ETA last, `arrivalRank`), the orchestrator's daily routine with motive power and the shops:
 
 1. Load today's report. Yesterday's locked commitments are checked against it automatically.
-2. **Call each shop** (WCT + KIR are one call). Each call lists what is **at the shop now**, what is
+2. **Call each shop** (WCT + KIR are one call), region by region as Tim asked: South (WCT + KIR, PRO, MEM, WRL),
+   then West (SYM, EDM, THO, PRG), then East (MAC, TAS) (`CALL_REGIONS` in `core/constants.js`; the chips carry
+   region labels, and the all-shops export and lock email follow the same order). Each call lists what is **at the shop now**, what is
    **inbound by train** (soonest first) and the **line point units nearby** that a shop truck could reach
    (shop-truck work first, nearest first, with straight-line km). Commit units from the list; a row opens
    the Inspector for notes. **Mark call done ▸** moves to the next shop; the chips show progress and

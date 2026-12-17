@@ -10,7 +10,7 @@ const st = baseState({ unitOverrides: ov }), p = plan(st), ctx = { ...st, units:
 const commitments = new Map([['CN3066', { by: 'Ann', at: '2026-12-02T08:00:00Z' }]]);
 
 describe('shop calls', () => {
-  it('calls each shop once, WCT + KIR together', () => expect(callKeys()).toEqual(['SYM', 'MAC', 'EDM', 'THO', 'TAS', 'CHI', 'PRO', 'MEM', 'PRG', 'WRL']));
+  it('calls each shop once, WCT + KIR together, South then West then East', () => expect(callKeys()).toEqual(['CHI', 'PRO', 'MEM', 'WRL', 'SYM', 'EDM', 'THO', 'PRG', 'MAC', 'TAS']));
   it('splits a shop into at the shop, inbound by train and nearby line point units', () => {
     const c = buildCall('SYM', ctx);
     expect(c.atShop.map((u) => u.id)).toEqual(['CN3066', 'CN3942', 'CN2306']);
@@ -88,7 +88,7 @@ describe('shop calls', () => {
     const rows = buildBreakdownCsvString(c).split('\n');
     const withShop = p.units.filter((u) => u.targetShop).length;
     expect(rows).toHaveLength(withShop + 2);
-    expect(rows[1]).toMatch(/^2026-12-02,SYM,At the shop now,CN3066,/);
+    expect(rows[1]).toMatch(/^2026-12-02,CHI,At the shop now,/);   // South shops come first
   });
   it('keeps the newest 30 days', () => {
     const many = {}; for (let d = 1; d <= 31; d++) many[`2026-10-${String(d).padStart(2, '0')}`] = { date: 'x', shops: {} };

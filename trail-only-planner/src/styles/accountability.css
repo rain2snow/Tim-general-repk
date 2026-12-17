@@ -36,6 +36,7 @@ tr.acc-missed td { background: var(--red-bg); }
 .call-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 0 12px; border-bottom: 1px solid var(--border); }
 .call-progress { margin-right: 8px; font-size: 13px; }
 .call-step { font: inherit; font-size: 12px; font-weight: 600; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface, #fff); color: inherit; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.call-region { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-left: 6px; }
 .call-step .call-step-n { font-weight: 400; font-size: 11px; opacity: .7; }
 .call-step.done { background: var(--green-bg); border-color: var(--green-border); color: var(--green-ink); }
 .call-step.active { outline: 2px solid var(--blue-ink); outline-offset: 1px; }

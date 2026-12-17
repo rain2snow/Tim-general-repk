@@ -14,6 +14,12 @@ export const SHOP_CODES = ['SYM', 'MAC', 'EDM', 'THO', 'TAS', 'WCT', 'PRO', 'MEM
 /** LRC email groups: shops that get one combined email (tab key -> member shops). */
 export const LRC_GROUPS = LEGACY_NETWORK ? {} : { CHI: { label: 'WCT + KIR', name: 'Chicago (Woodcrest + Kirk Yard)', shops: ['WCT', 'KIR'] } };
 export const SHOP_SET = new Set(SHOP_CODES);
+/** Shop regions in Shop Breakdown call order (Tim: South, then West, then East). Same grouping as the dispatch console's hubs. */
+export const CALL_REGIONS = [
+  { key: 'SOUTH', label: 'South', shops: ['WCT', 'KIR', 'PRO', 'MEM', 'WRL'] },
+  { key: 'WEST', label: 'West', shops: ['SYM', 'EDM', 'THO', 'PRG'] },
+  { key: 'EAST', label: 'East', shops: ['MAC', 'TAS'] }
+];
 export const DAY_BUCKET_KEYS = ['DAY_0', 'DAY_1', 'DAY_2', 'DAY_3', 'EXT_4P'];
 export const LRC_POOL_KEYS = ['SEC_A', 'SEC_B', 'SEC_C'];
 export const ETA_WINDOW_KEYS = ['AT_SHOP_NOW', 'IN_YARD_NON_SHOP', 'STALE_ETA', 'DAY_0', 'DAY_1', 'DAY_2', 'DAY_3', 'EXT_4P', 'NO_ETA'];

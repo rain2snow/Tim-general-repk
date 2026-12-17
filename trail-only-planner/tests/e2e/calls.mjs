@@ -34,9 +34,10 @@ check(/^0\. Shop Breakdown/.test(await page.textContent('.view-tab[data-view="ca
 const firstRow = await page.textContent('#callsView tbody tr');
 const vic = await page.$$eval('.call-section', (secs) => { const v = secs[2]; return { head: [...v.querySelectorAll('thead th')].map((t) => t.textContent), rows: [...v.querySelectorAll('tbody tr')].map((r) => r.children[2].textContent.trim()) }; });
 check(vic.head[2] === 'Arrival' && vic.rows.length && vic.rows.every((t) => /Stationary|In Yard|Arrives|Tomorrow|In \+|Past ETA|\d{2}\/\d{2}\/\d{4}/.test(t)), `shop truck candidates show their arrival (${vic.rows.join(' | ').slice(0, 200)})`);
-check(/^CN\d+\s*[A-Z]{2,3}/.test(firstRow.trim()) && /Now: /.test(firstRow), `each row shows the status and the current location (${firstRow.trim().slice(0, 60)})`);
+check(/^[A-Z]{2,4}\d+\s*[A-Z]{2,3}/.test(firstRow.trim()) && /Now: /.test(firstRow), `each row shows the status and the current location (${firstRow.trim().slice(0, 60)})`);
 check((await page.textContent('#shopCallProgress')) === '0/10', 'ten calls to make (WCT + KIR together)');
-check((await page.textContent('.call-title')).startsWith('SYM'), 'starts with the first shop');
+check((await page.textContent('.call-title')).startsWith('WCT + KIR') && (await page.$$eval('.call-region', (r) => r.map((x) => x.textContent))).join() === 'South,West,East', 'starts with the South shops, then West, then East');
+await page.click('.call-step[data-call-key="SYM"]');   // the rest of the script walks SYM, then MAC
 const [bd] = await Promise.all([page.waitForEvent('download'), page.click('#bdHtmlBtn')]);
 const bdText = await (await import('node:fs/promises')).readFile(await bd.path(), 'utf8');
 check(bd.suggestedFilename() === 'trail-only-shop-breakdown-2026-12-02.html' && /Trail-Only Shop Breakdown/.test(bdText) && /SYM-LRC/.test(bdText) && /WCT \+ KIR/.test(bdText) && /In the vicinity: shop truck candidates/.test(bdText), 'every shop\'s breakdown downloads for the shops to prepare');
@@ -51,7 +52,8 @@ check(await page.isVisible('tr.call-committed[data-unit-id="CN3066"]') && await 
 await toTabs();
 await shot('calls-sym.png');
 await page.click('#callDoneBtn');
-check((await page.textContent('.call-title')).startsWith('MAC') && (await page.textContent('#shopCallProgress')) === '1/10', 'marking the call done moves to the next shop');
+check((await page.textContent('.call-title')).startsWith('EDM') && (await page.textContent('#shopCallProgress')) === '1/10', 'marking the call done moves to the next shop in the region');
+await page.click('.call-step[data-call-key="MAC"]');
 await page.click('[data-call-commit="CN2821"]');
 // hand one of MAC's nearby units to Motive Power from the Inspector
 const mpId = await page.$eval('#callsView tr[data-unit-id]:not(.call-committed)', (r) => r.getAttribute('data-unit-id'));
@@ -61,7 +63,11 @@ await page.selectOption('#ovManualShop', 'MP');
 await page.waitForTimeout(150);
 await page.click('#closeInspectorBtn');
 await page.waitForTimeout(200);
-for (let i = 0; i < 9; i++) await page.click('#callDoneBtn');
+for (const k of await page.$$eval('.call-step:not(.done):not(.send)', (cs) => cs.map((c) => c.getAttribute('data-call-key')))) {
+  await page.click(`.call-step[data-call-key="${k}"]`);
+  await page.click('#callDoneBtn');
+}
+await page.click('.call-step.send');
 check((await page.textContent('#shopCallProgress')) === '10/10' && /Every shop is covered/.test(await page.textContent('#callsView')), 'every shop covered, then the lock step');
 check((await page.textContent('#callLockBtn')).includes('Lock in 3 commitment(s) + 1 MP'), 'the lock step counts the commitments and Motive Power');
 await page.click('#callLockBtn');

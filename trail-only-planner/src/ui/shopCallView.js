@@ -8,7 +8,7 @@
 import { appState } from './state.js';
 import { DAY_SHORT_LABELS } from '../core/constants.js';
 import { escapeHtml, actionBadgeClass, humanActionLabel, humanCategoryLabel, formatStationDisplay, formatArrivalBadge, shortTierLabel } from '../core/format.js';
-import { callKeys, callShops, callLabel, buildCall, lockDrift, buildCommitmentEmailHtml, lockMailboxes, lockSummary } from '../core/shopCalls.js';
+import { callKeys, callShops, callLabel, callRegion, buildCall, lockDrift, buildCommitmentEmailHtml, lockMailboxes, lockSummary } from '../core/shopCalls.js';
 import { committedBadge } from './accountabilityView.js';
 
 const SEND = 'SEND';
@@ -43,9 +43,10 @@ function section(title, sub, units, kind, empty) {
 
 function stepper(keys, rec, cur) {
   const covered = keys.filter((k) => rec.shops[k]).length;
-  const chips = keys.map((k) => {
-    const c = buildCall(k, callCtx()), done = Boolean(rec.shops[k]);
-    return `<button type="button" class="call-step ${k === cur ? 'active' : ''} ${done ? 'done' : ''}" data-call-key="${k}" title="${escapeHtml(callLabel(k, appState.shopConfigs))}">${done ? '✓ ' : ''}${escapeHtml(k)}<span class="call-step-n">${c.committed}/${c.total}</span></button>`;
+  const chips = keys.map((k, i) => {
+    const c = buildCall(k, callCtx()), done = Boolean(rec.shops[k]), reg = callRegion(k);
+    const head = reg && (i === 0 || callRegion(keys[i - 1]) !== reg) ? `<span class="call-region">${escapeHtml(reg.label)}</span>` : '';
+    return `${head}<button type="button" class="call-step ${k === cur ? 'active' : ''} ${done ? 'done' : ''}" data-call-key="${k}" title="${escapeHtml(callLabel(k, appState.shopConfigs))}">${done ? '✓ ' : ''}${escapeHtml(k)}<span class="call-step-n">${c.committed}/${c.total}</span></button>`;
   }).join('');
   const lock = rec.lock;
   return `<div class="call-export"><span class="muted">Before the call, send every shop its breakdown:</span><button type="button" class="btn btn-sm" id="bdCopyBtn">Copy all shops (rich HTML)</button><button type="button" class="btn btn-sm" id="bdHtmlBtn">Download all shops (.html)</button><button type="button" class="btn btn-sm" id="bdCsvBtn">Download all shops (.csv)</button><button type="button" class="btn btn-sm" id="bdToBtn">Copy "To:" (all shops)</button></div><div class="call-stepper"><span class="call-progress"><strong>${covered} of ${keys.length}</strong> shops covered</span>${chips}<button type="button" class="call-step send ${cur === SEND ? 'active' : ''} ${lock ? 'done' : ''}" data-call-key="${SEND}">${lock ? '✓ Locked' : '🔒 Lock in &amp; send'}</button></div>`;
