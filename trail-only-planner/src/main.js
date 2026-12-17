@@ -2,6 +2,7 @@
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/accountability.css';
+import './ui/offlineCopy.js';   // first: keeps the page as served, before the app draws
 import sample from '../data/sample-2026-12-02.json';
 import { startApp } from './ui/app.js';
 import { fetchSharedState } from './ui/sharedState.js';

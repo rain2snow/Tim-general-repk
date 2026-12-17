@@ -32,6 +32,7 @@ import { markCall, lockCommitments, trimCalls, buildLockCsvString, lockMailboxes
 import { loadPlan } from './persist.js';
 import { initIdentity, plannerName } from './identity.js';
 import { renderMapView, showMapTab } from './mapView.js';
+import { downloadOfflineCopy } from './offlineCopy.js';
 import { initSync, noteChange, flushNow, pollNow, syncNow, pendingCount, resetLogged, sync, syncLabel, revertAll } from './sharedState.js';
 
 /** Put "committed by / at" from the accountability log on each committed unit (u.commitment). */
@@ -288,6 +289,7 @@ function wireEvents() {
   document.getElementById('exportCompareCsvBtn').addEventListener('click', () => { if (!appState.noteDiffResult) return; const b = buildCompareDiffCsvString(appState); triggerBlobDownload(`trail-only-note-diff-${appState.anchorDate}-${appState.configHash.slice(1)}.csv`, b.csv, 'text/csv;charset=utf-8'); openPortableModal('compare_csv'); });
   document.getElementById('compareTableBody').addEventListener('click', e => { const tr = e.target.closest('tr[data-compare-unit]'); if (tr && appState.plannedUnits.some(x => x.id === tr.getAttribute('data-compare-unit'))) openInspector(tr.getAttribute('data-compare-unit')); });
   document.getElementById('openStateModalBtn').addEventListener('click', () => openPortableModal('json'));
+  document.getElementById('offlineCopyBtn')?.addEventListener('click', (e) => downloadOfflineCopy(e.currentTarget));
   document.getElementById('exportCsvBtn').addEventListener('click', () => { triggerBlobDownload(`trail-only-plan-${appState.anchorDate}-${appState.configHash.slice(1)}.csv`, buildPlannedCsvString(appState), 'text/csv;charset=utf-8'); openPortableModal('csv'); });
   document.getElementById('closePortableModalBtn').addEventListener('click', () => document.getElementById('portableModal').classList.remove('open'));
   document.getElementById('copyModalTextBtn').addEventListener('click', async e => { const ta = document.getElementById('portableTextarea'); let ok = false; try { await navigator.clipboard.writeText(ta.value); ok = true; } catch (_e) { ta.select(); try { ok = document.execCommand('copy'); } catch (_e2) {} } e.currentTarget.textContent = ok ? 'Copied' : 'Selected (Ctrl/Cmd+C)'; setTimeout(() => { e.currentTarget.textContent = 'Copy to Clipboard'; }, 1200); });

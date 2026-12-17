@@ -333,3 +333,12 @@ File B: committed, closed, at shop not closed, train late (not counted), missed 
 row and a bar. It reads the next-day check that scored File A against File B (`checkForCompare`: same files, else
 the check that ends on File B's report); with none, it says no commitments were recorded on File A's report.
 Shops follow the call order (`shopRecordInOrder` with `CALL_REGIONS`).
+
+## ⬇ Offline copy (header button)
+
+`ui/offlineCopy.js`. Downloads the whole planner as `trail-only-planner-v<version>-offline.html`, one file that
+opens from disk with no network (on file:// the app skips the shared-plan read and the update check). On the
+hosted site it fetches the page as served (same login, not a KV call); opened from disk, it saves the page as it
+was before the app drew anything (taken when the module loads, which `main.js` imports first). The copy holds
+the app and the built-in Dec 02 sample, not this browser's plan or the shared plan: move those with
+Shift Handoff (.json). Rebuild only.

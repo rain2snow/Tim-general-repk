@@ -227,6 +227,22 @@ const fbox = await pp.locator('.map-canvas').boundingBox();
 check(fbox.y < 200 && fbox.height > 350, 'phone: full screen puts the map at the top of the screen');
 await phone.close();
 
+// ⬇ Offline copy from a page opened from disk: the untouched page, and it runs from disk on its own
+await page.evaluate(() => window.scrollTo(0, 0));
+const [offDl] = await Promise.all([page.waitForEvent('download'), page.click('#offlineCopyBtn')]);
+const offPath = path.join(path.dirname(await offDl.path()), offDl.suggestedFilename());
+await offDl.saveAs(offPath);
+const offHtml = await (await import('node:fs/promises')).readFile(offPath, 'utf8');
+check(/^trail-only-planner-v\d+\.\d+\.\d+-offline\.html$/.test(offDl.suggestedFilename()) && offHtml.startsWith('<!DOCTYPE html>') && /id="kpiTotalUnits">0</.test(offHtml) && !/<g class="map-place[ "]/.test(offHtml), `the offline copy is the page before the app drew anything (${offDl.suggestedFilename()}, ${Math.round(offHtml.length / 1024)} KB)`);
+const offPage = await ctx.newPage();
+const offRequests = [];
+offPage.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) offRequests.push(r.url()); });
+offPage.on('pageerror', (e) => errors.push('offline copy: ' + e.message));
+await offPage.goto('file://' + offPath);
+await offPage.waitForFunction(() => document.getElementById('kpiTotalUnits').textContent === '112');
+check(offRequests.length === 0, `the offline copy opens from disk with all 112 sample units and no network (${offRequests.join(',')})`);
+await offPage.close();
+
 check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 if (failures) { console.error(`network: ${failures} check(s) failed`); process.exit(1); }

@@ -139,6 +139,13 @@ await bo.waitForSelector('#updateBanner', { timeout: 3000 }).catch(() => null);
 check(/v9\.9\.999/.test((await bo.textContent('#updateBanner').catch(() => '')) || ''), 'a newer deployed build shows the reload offer');
 if (shots) await bo.screenshot({ path: path.join(shots, 'hosted-update-banner.png') });
 
+// ⬇ Offline copy: the page exactly as served, and no shared-plan call
+const apiBefore = ann.apiCalls.length;
+const [offDl] = await Promise.all([ann.waitForEvent('download'), ann.click('#offlineCopyBtn')]);
+const offText = await (await import('node:fs/promises')).readFile(await offDl.path(), 'utf8');
+const served = await (await fetch(pages.origin, { headers: auth })).text();
+check(/^trail-only-planner-v\d+\.\d+\.\d+-offline\.html$/.test(offDl.suggestedFilename()) && offText === served && ann.apiCalls.length === apiBefore, `the offline copy is the page as served (${offDl.suggestedFilename()})`);
+
 check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 pages.close();
