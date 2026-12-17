@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildUnitMap, unitGroup, stationPoint, project, unproject, bounds, MAP_COLOR_MODES } from '../../src/core/unitMap.js';
+import { buildUnitMap, unitGroup, stationPoint, project, unproject, bounds, MAP_COLOR_MODES, clusterPlaces } from '../../src/core/unitMap.js';
 import { plan, baseState } from './helpers.js';
 
 const units = plan().units;
@@ -48,5 +48,24 @@ describe('unit map', () => {
     expect(unproject(project([49.86, -97.04]))).toEqual([49.86, -97.04]);
     const m = buildUnitMap(units);
     expect(m.places.filter((p) => p.approx).length).toBeLessThan(30);   // every station is its own place now
+  });
+  it('merges locations that would overlap at the zoom, and keeps every unit counted once', () => {
+    const { places } = buildUnitMap(units);
+    const total = places.reduce((n, p) => n + p.units.length, 0);
+    const near = clusterPlaces(places, 0.001);
+    expect(near.length).toBe(places.length);
+    expect(near.every((c) => c.places.length === 1 && c.key === c.places[0].key)).toBe(true);
+    const far = clusterPlaces(places, 1000);
+    expect(far.length).toBe(1);
+    expect(far[0].n).toBe(total);
+    expect(far[0].key.startsWith('cluster:')).toBe(true);
+    for (const k of [2, 8, 20]) {
+      const cs = clusterPlaces(places, k);
+      expect(cs.reduce((n, c) => n + c.n, 0)).toBe(total);
+      expect(cs.reduce((n, c) => n + c.places.length, 0)).toBe(places.length);
+      for (const c of cs) expect(Object.values(c.counts).reduce((a, b) => a + b, 0)).toBe(c.n);
+    }
+    const order = MAP_COLOR_MODES.plan.groups.map((g) => g.key);
+    for (const c of clusterPlaces(places, 20)) expect(c.places.every((p) => order.indexOf(p.top) >= order.indexOf(c.top))).toBe(true);
   });
 });

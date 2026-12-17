@@ -244,8 +244,24 @@ so it works offline and from disk. One circle per location, sized by unit count 
 urgent group there. **Colour by**: Shop plan (committed / slot today / tomorrow / later / MP or not assigned /
 no slot), Unit status (dead / DH-LH-SS / on a train / in a yard) or Defect type (FRA / Heavy Bay /
 inspection / other). Filter by target shop, click legend items to hide groups, optional dashed lines from
-on-train units to their destination. Scroll or +/− to zoom, drag to move, Fit to reset. Clicking a location
-lists its units; a unit opens the Inspector. View settings are not saved or shared. Removed in legacy mode.
+on-train units to their destination. View settings are not saved or shared. Removed in legacy mode.
+
+**Getting around.** Opening the tab scrolls the map up under the header and sizes it to the rest of the
+window; **⛶ Full screen** gives it the whole window (Esc or the button leaves). Scroll, pinch (two fingers)
+or the +/− buttons on the map zoom, one pointer drags, Fit resets. The view box always keeps the canvas's
+shape, so drag, wheel, pinch and 📍 placing convert screen points with one scale and no letterbox offset.
+Locations whose circles would overlap at the current zoom merge into one ringed marker
+(`clusterPlaces` in `core/unitMap.js`, greedy, biggest first, recomputed when the zoom changes); clicking it
+zooms in and lists its locations. Station names show beside markers once zoomed in to a third of the full
+view. Shop rings sit under the unit markers and the shop codes above them.
+
+**Side panel.** With nothing selected it lists every location, most urgent colour group first, with its
+count per group, then the units with no known location. **Find** (unit number, train or station) filters
+that list; Enter takes the first hit, and a unit zooms to its location with its row highlighted. Clicking a
+location (marker or list) zooms to it and lists its units; a unit opens the Inspector; **‹ All** goes back.
+
+**Phones.** Below 720 px the dark header scrolls away instead of staying pinned, the tabs scroll sideways in
+one row, the legend scrolls in one row, and in full screen the list sits under the map.
 
 **Underlay and locations.** Under the rail lines sits a province / state map with the large lakes
 (`data/basemap.json`, Natural Earth 1:50m, public domain, built by `scripts/build-basemap.py`). A station not

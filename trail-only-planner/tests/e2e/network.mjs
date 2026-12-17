@@ -127,25 +127,68 @@ await shot('network-tabs.png');
 // Unit Map tab: every unit placed over the network, colour groups, location list, Inspector, zoom
 await page.click('.view-tab[data-view="map"]');
 await page.waitForSelector('#unitMapSvg .map-place');
+const vbHome = await page.getAttribute('#unitMapSvg', 'viewBox');
 check((await page.textContent('#mapUnitCount')) === '112', 'the Unit Map tab counts every unit');
-const placed = await page.$$eval('#unitMapSvg .map-place text', (ts) => ts.reduce((n, t) => n + Number(t.textContent), 0));
+const markerSum = () => page.$$eval('#unitMapSvg .map-place > text:not(.map-label)', (ts) => ts.reduce((n, t) => n + Number(t.textContent), 0));
+const placed = await markerSum();
 const unplaced = Number(((await page.textContent('.map-note')).match(/(\d+) with no known location/) || [0, 0])[1]);
-check(placed + unplaced === 112 && (await page.$$('#unitMapSvg .map-line')).length > 100 && (await page.$$('#unitMapSvg .map-shop')).length === 11, `units, network lines and 11 shops are drawn (${placed} placed)`);
+check(placed + unplaced === 112 && (await page.$$('#unitMapSvg .map-line')).length > 100 && (await page.$$('#unitMapSvg .map-shop-codes .map-shop')).length === 11, `units, network lines and 11 shops are drawn (${placed} placed)`);
 const legendSum = await page.$$eval('.map-legend-item[data-map-group] strong', (s) => s.reduce((n, x) => n + Number(x.textContent), 0));
 check(legendSum === 112, 'the legend counts add up to every unit');
+const canvasBox = await page.locator('.map-canvas').boundingBox();
+check(canvasBox.y + canvasBox.height <= 1000 + 1 && canvasBox.height >= 600, `opening the tab shows the whole map on screen (${Math.round(canvasBox.y)} + ${Math.round(canvasBox.height)} px)`);
+const clusters = await page.$$('#unitMapSvg .map-place.cluster');
+check(clusters.length > 0, 'nearby locations are merged into one marker at the full view');
+const locRows = await page.$$('#mapSide [data-map-goto]');
+check(locRows.length > 50 && /most urgent first/.test(await page.textContent('#mapSide')), 'the side panel lists every location, most urgent first');
 await shot('unit-map.png');
-await page.click('#unitMapSvg .map-place[data-map-place="TORMACYARON"]', { force: true });
-check(/TORMACYARON/.test(await page.textContent('#mapSide')) && (await page.$$('#mapSide [data-map-unit]')).length >= 1, 'clicking a location lists its units');
+
+// a merged marker zooms in and lists its locations; the markers split as the map zooms in
+await page.click('#unitMapSvg .map-place.cluster >> nth=0', { force: true });
+check((await page.getAttribute('#unitMapSvg', 'viewBox')) !== vbHome && (await page.$$('#mapSide .map-sub-head [data-map-goto]')).length >= 2, 'clicking a merged marker zooms to it and lists its locations');
+check((await markerSum()) === placed, 'zooming keeps every unit on a marker');
+await page.click('[data-map-close]');
+
+// a location from the list zooms to it and lists its units; a unit opens the Inspector
+await page.click('#mapSide [data-map-goto="TORMACYARON"]');
+check(/TORMACYAR ON/.test(await page.textContent('#mapSide')) && (await page.$$('#mapSide [data-map-unit]')).length >= 1, 'a location in the list shows its units');
+check(await page.$('#unitMapSvg .map-place.selected') !== null, 'the selected location is highlighted on the map');
 const firstUnit = await page.getAttribute('#mapSide [data-map-unit]', 'data-map-unit');
 await page.click('#mapSide [data-map-unit]');
 await page.waitForTimeout(200);
 check(/open/.test(await page.getAttribute('#inspectorDrawer', 'class')) && (await page.textContent('#inspectorDrawer')).includes(firstUnit), 'a unit in the list opens the Inspector');
 await page.keyboard.press('Escape');
+
+// find a unit
+await page.fill('#mapFind', '2323');
+await page.press('#mapFind', 'Enter');
+check(await page.$('#mapSide .map-unit.hit[data-map-unit="CN2323"]') !== null, 'finding a unit zooms to its location and highlights it');
+await page.fill('#mapFind', '');
+
+// drag moves the map with the pointer (one screen pixel is the same distance both ways)
+const box = await page.locator('#unitMapSvg').boundingBox();
+const before = (await page.getAttribute('#unitMapSvg', 'viewBox')).split(' ').map(Number);
+await page.mouse.move(box.x + 300, box.y + 300);
+await page.mouse.down();
+await page.mouse.move(box.x + 350, box.y + 340, { steps: 5 });
+await page.mouse.up();
+const after = (await page.getAttribute('#unitMapSvg', 'viewBox')).split(' ').map(Number);
+const k = before[2] / box.width;
+check(Math.abs((before[0] - after[0]) - 50 * k) < k && Math.abs((before[1] - after[1]) - 40 * k) < k && Math.abs(before[3] / box.height - k) < k / 100, 'dragging moves the map exactly with the pointer');
+
 const vb0 = await page.getAttribute('#unitMapSvg', 'viewBox');
 await page.click('[data-map-zoom="in"]');
 check((await page.getAttribute('#unitMapSvg', 'viewBox')) !== vb0, 'zoom changes the view');
 await page.click('[data-map-zoom="fit"]');
-check((await page.getAttribute('#unitMapSvg', 'viewBox')) === vb0, 'Fit returns to all units');
+check((await page.getAttribute('#unitMapSvg', 'viewBox')) === vbHome, 'Fit returns to all units');
+
+// full screen, Esc leaves it
+await page.click('[data-map-full]');
+const full = await page.locator('.map-canvas').boundingBox();
+check(/map-full/.test(await page.getAttribute('#mapView', 'class')) && full.height > canvasBox.height, 'full screen gives the map the whole window');
+await shot('unit-map-full.png');
+await page.keyboard.press('Escape');
+check(!/map-full/.test(await page.getAttribute('#mapView', 'class')), 'Esc leaves full screen');
 await page.selectOption('#mapColorBy', 'status');
 check(/Dead \(LD \/ DM \/ DIT\)/.test(await page.textContent('.map-legend')), 'colour by unit status');
 await page.click('.map-legend-item[data-map-group="STOPPED"]');
@@ -155,6 +198,33 @@ await page.selectOption('#mapShop', 'SYM');
 check(Number(await page.textContent('#mapUnitCount')) < 112, 'the shop filter narrows the map');
 await page.check('#mapRoutes');
 await shot('unit-map-routes.png');
+
+// Phone: the map is on screen after opening the tab, and two fingers pinch to zoom
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: shots ? 2 : 1 });
+await asPlanner(phone, 'Net Planner');
+const pp = await phone.newPage();
+pp.on('pageerror', (e) => errors.push(e.message));
+await pp.goto('file://' + path.join(root, 'dist/index.html'));
+await pp.waitForFunction(() => document.getElementById('kpiTotalUnits').textContent !== '0');
+await pp.click('.view-tab[data-view="map"]');
+await pp.waitForSelector('#unitMapSvg .map-place');
+const pbox = await pp.locator('#unitMapSvg').boundingBox();
+check(pbox.y >= 0 && pbox.y < 844 && pbox.height >= 300, `phone: the map is on screen when the tab opens (top ${Math.round(pbox.y)} px)`);
+if (shots) await pp.screenshot({ path: path.join(shots, 'unit-map-phone.png') });
+const cdp = await phone.newCDPSession(pp);
+const cx = pbox.x + pbox.width / 2, cy = pbox.y + pbox.height / 2;
+const touch = (type, d) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: cx - d, y: cy, id: 1 }, { x: cx + d, y: cy, id: 2 }] });
+const w0 = Number((await pp.getAttribute('#unitMapSvg', 'viewBox')).split(' ')[2]);
+await touch('touchStart', 30);
+for (let d = 40; d <= 120; d += 20) await touch('touchMove', d);
+await touch('touchEnd');
+const w1 = Number((await pp.getAttribute('#unitMapSvg', 'viewBox')).split(' ')[2]);
+check(w1 < w0 * 0.4, `phone: pinching out zooms in (${Math.round(w0)} -> ${Math.round(w1)} wide)`);
+await pp.click('[data-map-full]');
+if (shots) await pp.screenshot({ path: path.join(shots, 'unit-map-phone-full.png') });
+const fbox = await pp.locator('.map-canvas').boundingBox();
+check(fbox.y < 200 && fbox.height > 350, 'phone: full screen puts the map at the top of the screen');
+await phone.close();
 
 check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();

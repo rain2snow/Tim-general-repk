@@ -190,3 +190,9 @@ table.data-table tbody tr.row-selected { outline: 2px solid var(--ink); outline-
 .modal-body { padding: var(--space-4); overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); }
 .modal-foot { padding: var(--space-3) var(--space-4); background: var(--surface-alt); border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); }
 @media (max-width: 768px) { .top-command-bar, .workspace { padding-left: var(--space-3); padding-right: var(--space-3); } .kv-grid { grid-template-columns: 1fr; } }
+/* Phones: the header scrolls away instead of covering half the screen, and the tabs scroll sideways in one row. */
+@media (max-width: 720px) {
+  .top-command-bar { position: static; }
+  .view-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .view-tab { flex: none; white-space: nowrap; }
+}

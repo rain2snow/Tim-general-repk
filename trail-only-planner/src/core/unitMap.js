@@ -142,3 +142,30 @@ export function bounds(pts, pad = 60) {
   for (const p of pts) { const [x, y] = project(p); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
 }
+
+/** Screen radius (px) of a location's circle for its unit count. */
+export const placeRadius = (n) => 7 + Math.sqrt(n) * 4.5;
+
+/**
+ * Locations whose circles would overlap at the current zoom, merged into one marker. `k` is map units per
+ * screen pixel. Greedy, biggest location first: a location joins the first marker whose circle it would
+ * touch, the marker moves to the count-weighted centre. -> [{ key, pt:[x,y] projected, places, n, counts, top }]
+ * where a marker of one location keeps that location's key, and a merged one is 'cluster:<first key>'.
+ */
+export function clusterPlaces(places, k, mode = 'plan') {
+  const order = MAP_COLOR_MODES[mode].groups.map((g) => g.key);
+  const out = [];
+  for (const p of places) {
+    const [x, y] = project(p.pt), n = p.units.length;
+    const hit = out.find((c) => Math.hypot(c.pt[0] - x, c.pt[1] - y) < (placeRadius(c.n) + placeRadius(n) + 2) * k);
+    if (!hit) { out.push({ pt: [x, y], places: [p], n, counts: { ...p.counts } }); continue; }
+    hit.pt = [(hit.pt[0] * hit.n + x * n) / (hit.n + n), (hit.pt[1] * hit.n + y * n) / (hit.n + n)];
+    hit.n += n;
+    hit.places.push(p);
+    for (const [g, c] of Object.entries(p.counts)) hit.counts[g] = (hit.counts[g] || 0) + c;
+  }
+  return out.map((c) => Object.assign(c, {
+    key: c.places.length === 1 ? c.places[0].key : 'cluster:' + c.places[0].key,
+    top: order.find((g) => c.counts[g]) || order[order.length - 1]
+  }));
+}
