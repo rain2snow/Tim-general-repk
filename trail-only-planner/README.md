@@ -230,6 +230,9 @@ Under the next-day check's summary boxes, **Closed by shop** lists each committe
 
 ## Retired tabs: LRC Email and Shift Compliance
 
+Tim also retired the **Network Shop Pit Availability** strip above the tabs (hidden in `retireOldTabs`; pit caps and
+carryover stay under the header's Adjust Pit Capacity).
+
 Tim retired tabs 2 (Regional LRC Email Dispatch) and 3 (Shift Compliance Auditor): the Shop Breakdown lock
 email and the Audit tab's next-day check do their jobs. In the rebuild (`LEGACY_NETWORK` off) `retireOldTabs()`
 in `ui/app.js` hides both tabs, the Shift Compliance KPI card and the header Audit Prev Plan button, and
@@ -322,3 +325,11 @@ Above the shop chips: **Copy all shops (rich HTML)**, **Download all shops (.htm
 (WCT + KIR together) with its three sections, and for each unit: status, current location, train → destination, arrival,
 plan and day, work type, FRA overdue, [COMMITTED], defect and planner note, plus km to the shop and shop-truck OK for the
 vicinity list.
+
+## Compare 2 Reports: closed v committed by shop
+
+Under the Compare cards (rebuild only, `#compareShopPerf`), a table per shop of File A's commitments scored on
+File B: committed, closed, at shop not closed, train late (not counted), missed and closed %, plus an "All shops"
+row and a bar. It reads the next-day check that scored File A against File B (`checkForCompare`: same files, else
+the check that ends on File B's report); with none, it says no commitments were recorded on File A's report.
+Shops follow the call order (`shopRecordInOrder` with `CALL_REGIONS`).

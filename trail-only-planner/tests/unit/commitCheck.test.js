@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { snapshotCommitments, scoreCommitments, countOutcomes, addCheck, missStreak, trackRecord, shopRecord, checkError, describeCheck, buildCommitCheckCsvString, sortedChecks } from '../../src/core/commitCheck.js';
+import { snapshotCommitments, scoreCommitments, countOutcomes, addCheck, missStreak, trackRecord, shopRecord, checkError, describeCheck, buildCommitCheckCsvString, sortedChecks, checkForCompare, shopRecordInOrder } from '../../src/core/commitCheck.js';
 import { commitmentIndex, describeOps, diffShared, emptyShared, opError, toShared, fromShared } from '../../src/core/shared.js';
 import { IngestEngine } from '../../src/core/ingest.js';
 import { StateVault } from '../../src/core/vault.js';
@@ -86,5 +86,20 @@ describe('next-day commitment check', () => {
     expect(rec.results.find((r) => r.id === 'CN2323')).toMatchObject({ commitTrain: 'Q14651-01', commitWhere: expect.any(String), defect: expect.stringMatching(/TRUCK HUNTING/) });
     expect(lines).toHaveLength(5);
     expect(lines.at(-1)).toMatch(/1 closed, 1 at shop, 1 missed, 0 train not arrived \(33% closed\) \| stamp/);
+  });
+});
+
+describe('closed v committed by shop for Compare', () => {
+  const checks = {
+    '2026-12-03': { fromDate: '2026-12-02', toDate: '2026-12-03', fromFile: 'A.xlsx', toFile: 'B.csv', results: [{ targetShop: 'MAC', outcome: 'CLOSED' }, { targetShop: 'WCT', outcome: 'MISSED' }, { targetShop: 'SYM', outcome: 'CLOSED' }, { targetShop: null, outcome: 'CLOSED' }] },
+    '2026-12-04': { fromDate: '2026-12-03', toDate: '2026-12-04', fromFile: 'B.csv', toFile: 'C.csv', results: [] }
+  };
+  it('picks the check that scored File A against File B, else the one ending on File B', () => {
+    expect(checkForCompare(checks, 'A.xlsx', 'B.csv').toDate).toBe('2026-12-03');
+    expect(checkForCompare(checks, 'other.xlsx', 'C.csv').toDate).toBe('2026-12-04');
+    expect(checkForCompare(checks, 'A.xlsx', 'Z.csv')).toBe(null);
+  });
+  it('lists shops in the given order, unknown shops last', () => {
+    expect(shopRecordInOrder(checks['2026-12-03'].results, ['WCT', 'SYM', 'MAC']).map((r) => r.shop)).toEqual(['WCT', 'SYM', 'MAC', 'No shop']);
   });
 });

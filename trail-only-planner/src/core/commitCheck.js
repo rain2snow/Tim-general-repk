@@ -124,6 +124,21 @@ export function shopRecord(results) {
     .sort((a, b) => (b.CLOSED - a.CLOSED) || (b.total - a.total) || a.shop.localeCompare(b.shop));
 }
 
+/**
+ * The next-day check that scores File A's commitments against File B: same report files, else the check
+ * that ends on File B's report. -> the check record or null.
+ */
+export function checkForCompare(checks, fileA, fileB) {
+  const list = sortedChecks(checks);
+  return list.find((c) => c.fromFile === fileA && c.toFile === fileB) || list.find((c) => c.toFile === fileB) || null;
+}
+
+/** shopRecord rows in a fixed shop order (e.g. the call regions), shops not in it last. */
+export function shopRecordInOrder(results, order) {
+  const rank = (s) => { const i = order.indexOf(s); return i < 0 ? order.length : i; };
+  return shopRecord(results).sort((a, b) => rank(a.shop) - rank(b.shop) || a.shop.localeCompare(b.shop));
+}
+
 /** Why a `checks` op value is malformed, or ''. */
 export function checkError(key, v) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return 'checks key must be the report date (YYYY-MM-DD).';

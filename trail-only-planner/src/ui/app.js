@@ -308,11 +308,12 @@ function wireEvents() {
  * Rebuild: Tim retired the Regional LRC Email and Shift Compliance tabs (the Shop Breakdown lock email and
  * the Audit tab's next-day check replace them). Their tabs, the Shift Compliance KPI card and the header
  * Audit Prev Plan button are hidden (the code stays for the legacy parity run), and the remaining tabs are
- * renumbered 0, 1, 2, ...
+ * renumbered 0, 1, 2, ... Tim also retired the Network Shop Pit Availability strip (pit caps stay under the header's
+ * Adjust Pit Capacity).
  */
 const RETIRED_VIEWS = new Set(['lrc', 'compliance']);
 function retireOldTabs() {
-  for (const sel of ['.view-tab[data-view="lrc"]', '.view-tab[data-view="compliance"]', '#auditPrevPlanTopBtn', '#kpiComplianceCard']) {
+  for (const sel of ['.view-tab[data-view="lrc"]', '.view-tab[data-view="compliance"]', '#auditPrevPlanTopBtn', '#kpiComplianceCard', '.shop-strip-card']) {
     const el = document.querySelector(sel);
     if (el) { el.hidden = true; el.style.display = 'none'; }
   }

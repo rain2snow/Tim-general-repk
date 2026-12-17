@@ -99,6 +99,10 @@ check(!(await page.isVisible('#compareAutoPill')) && await page.isVisible('#comp
 await page.click('#compareDefaultBtn');
 check((await page.textContent('#compareFileLabelA')).includes('Dec 02') && await page.isVisible('#compareAutoPill'), '"Previous vs Today" restores the default');
 await shot('compare-default.png');
+const perfRows = await page.$$eval('#compareShopPerf tbody tr', (trs) => trs.map((t) => [...t.children].slice(0, 7).map((c) => c.textContent.trim())));
+const perfTotal = perfRows[perfRows.length - 1];
+check(await page.isVisible('#compareShopPerf') && /closed v committed/.test(await page.textContent('#compareShopPerf')) && perfTotal[0] === 'All shops' && perfTotal.slice(1).join('|') === '4|2|1|0|1|50%' && perfRows.slice(0, -1).reduce((n, r) => n + Number(r[1]), 0) === 4, `Compare shows closed v committed per shop under the cards (${perfRows.map((r) => r.join(' ')).join(' / ')})`);
+if (shots) await (await page.$('#compareShopPerf')).screenshot({ path: path.join(shots, 'compare-shop-performance.png') });
 await page.click('.view-tab[data-view="accountability"]');
 
 // the next-day check scored each of yesterday's 4 commitments

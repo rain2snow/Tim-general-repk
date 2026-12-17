@@ -121,6 +121,7 @@ await page.click('#kpiOldNotesCard .kpi-label');
 // Tim retired the LRC Email and Shift Compliance tabs: hidden, and the other tabs renumbered
 const visibleTabs = await page.$$eval('.view-tab', (ts) => ts.filter((t) => !t.hidden && getComputedStyle(t).display !== 'none').map((t) => t.textContent.replace(/\s*\(.*$/, '').trim()));
 check(visibleTabs.join(' | ') === '0. Shop Breakdown | 1. Locomotive Triage Workbench | 2. Linepoint Shop Truck | 3. Compare 2 Reports | 4. Audit | 5. Unit Map', `tabs renumbered without LRC Email and Shift Compliance (${visibleTabs.join(' | ')})`);
+check(!(await page.isVisible('.shop-strip-card')), 'the Network Shop Pit Availability section is gone');
 check(!(await page.isVisible('#kpiComplianceCard')) && !(await page.isVisible('#auditPrevPlanTopBtn')), 'the Shift Compliance card and Audit Prev Plan button are gone');
 await shot('network-tabs.png');
 

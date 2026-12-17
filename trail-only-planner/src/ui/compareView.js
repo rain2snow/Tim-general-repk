@@ -6,6 +6,8 @@ import { NoteDiffEngine } from '../core/noteDiff.js';
 import { escapeHtml, formatStationDisplay } from '../core/format.js';
 import { getFilteredCompareRecords } from '../core/filters.js';
 import { showError, clearError } from './banners.js';
+import { checkForCompare, shopRecordInOrder, countOutcomes } from '../core/commitCheck.js';
+import { CALL_REGIONS } from '../core/constants.js';
 
 const slotFrom = (fileName, rows) => { const e = NoteDiffEngine.extractNotes(rows); return { fileName, rows, noteCount: e.map.size, unitCount: e.unitIds.size }; };
 
@@ -68,7 +70,7 @@ export function renderCompareView() {
   document.getElementById('clearCompareFilesBtn').style.display = (appState.compareFileA || appState.compareFileB) ? 'inline-flex' : 'none';
   document.getElementById('exportCompareCsvBtn').disabled = !hasBoth;
   const stripEl = document.getElementById('compareSummaryStrip');
-  if (!hasBoth) { document.getElementById('compareChangesCount').textContent = '0'; stripEl.style.display = 'none'; document.getElementById('compareTableBody').innerHTML = ''; document.getElementById('compareEmptyState').style.display = 'block'; return; }
+  if (!hasBoth) { document.getElementById('compareChangesCount').textContent = '0'; stripEl.style.display = 'none'; const perf = document.getElementById('compareShopPerf'); if (perf) perf.style.display = 'none'; document.getElementById('compareTableBody').innerHTML = ''; document.getElementById('compareEmptyState').style.display = 'block'; return; }
   const d = appState.noteDiffResult; document.getElementById('compareChangesCount').textContent = String(LEGACY_NETWORK ? d.newCount + d.closedCount : d.newUnitsCount + d.clearedUnitsCount);
   stripEl.style.display = 'grid';
   if (LEGACY_NETWORK) {
@@ -81,6 +83,29 @@ export function renderCompareView() {
       + box('Closed (Units)', `-${d.clearedUnitsCount}`, 'var(--green-ink)', `Cleared off the report · ${d.closedCount} closed note(s)`)
       + box('Still on Both Reports', String(both), '', `${d.persistentCount} open note(s)`)
       + box('Net Delta (Units)', `${unitDelta > 0 ? '+' : ''}${unitDelta}`, '', `Notes: ${d.netDelta > 0 ? '+' : ''}${d.netDelta}`);
+    renderShopPerformance();
   }
   renderCompareTableRows(d);
+}
+
+/**
+ * Rebuild: under the Compare cards, each shop's commitments on File A against File B (closed v committed),
+ * from the next-day check that scored them. Shops in call order (South, West, East).
+ */
+function renderShopPerformance() {
+  const el = document.getElementById('compareShopPerf');
+  if (!el) return;
+  el.style.display = 'block';
+  const a = appState.compareFileA, b = appState.compareFileB, chk = checkForCompare(appState.commitmentChecks, a.fileName, b.fileName);
+  const head = '<div class="compare-shop-perf-head"><strong>Performance by shop: closed v committed</strong>';
+  if (!chk) { el.innerHTML = `${head}<span class="muted">No commitments were recorded on File A's report, so there is nothing to score against File B.</span></div>`; return; }
+  const order = CALL_REGIONS.flatMap((r) => r.shops), region = (s) => (CALL_REGIONS.find((r) => r.shops.includes(s)) || {}).label || '';
+  const rows = shopRecordInOrder(chk.results, order), all = countOutcomes(chk.results);
+  const pct = (x) => (x.counted ? `${x.closeRate}%` : '—');
+  const tone = (x) => (!x.counted ? '' : x.closeRate >= 80 ? 'good' : x.closeRate >= 50 ? 'mid' : 'bad');
+  const bar = (x) => `<span class="perf-bar" title="${x.CLOSED} closed, ${x.AT_SHOP} at shop, ${x.MISSED} missed"><span class="perf-closed" style="width:${x.total ? (x.CLOSED / x.total) * 100 : 0}%"></span><span class="perf-atshop" style="width:${x.total ? (x.AT_SHOP / x.total) * 100 : 0}%"></span><span class="perf-late" style="width:${x.total ? (x.IN_TRANSIT / x.total) * 100 : 0}%"></span></span>`;
+  const name = (s) => (appState.shopConfigs[s] ? `${s} — ${appState.shopConfigs[s].name}` : s);
+  const tr = (x, cls = '') => `<tr class="${cls}"><td>${cls ? '<strong>All shops</strong>' : `<strong>${escapeHtml(name(x.shop))}</strong> <span class="muted">${escapeHtml(region(x.shop))}</span>`}</td><td class="num">${x.total}</td><td class="num perf-c">${x.CLOSED}</td><td class="num">${x.AT_SHOP}</td><td class="num">${x.IN_TRANSIT}</td><td class="num${x.MISSED ? ' perf-m' : ''}">${x.MISSED}</td><td class="num perf-rate ${tone(x)}">${pct(x)}</td><td>${bar(x)}</td></tr>`;
+  el.innerHTML = `${head}<span class="muted">Committed on ${escapeHtml(chk.fromFile || chk.fromDate)}, checked on ${escapeHtml(chk.toFile || chk.toDate)}. Closed % leaves out units whose train had not arrived.</span></div>`
+    + `<div class="table-wrap"><table class="data-table compare-shop-table"><thead><tr><th>Shop</th><th class="num">Committed</th><th class="num">Closed</th><th class="num">At shop, not closed</th><th class="num" title="On a train that had not arrived: not counted">Train late</th><th class="num">Missed</th><th class="num">Closed %</th><th></th></tr></thead><tbody>${rows.map((x) => tr(x)).join('')}${tr(Object.assign({ shop: '' }, all), 'perf-total')}</tbody></table></div>`;
 }
