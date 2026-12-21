@@ -1,0 +1,21 @@
+{
+  "name": "trail-only-planner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CN trail-only locomotive shop planner: defect triage, shop pit slots, LRC emails, shift compliance and commitment accountability.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "npm run build && node tests/e2e/parity.mjs && node tests/e2e/accountability.mjs && node tests/e2e/shared.mjs && node tests/e2e/network.mjs && node tests/e2e/calls.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2",
+    "vite": "^5.4.11",
+    "vite-plugin-singlefile": "^2.0.3",
+    "vitest": "^2.1.8"
+  }
+}
