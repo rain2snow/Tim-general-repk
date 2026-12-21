@@ -16,7 +16,8 @@ describe('shop calls', () => {
     expect(c.atShop.map((u) => u.id)).toEqual(['CN3066', 'CN3942', 'CN2306']);
     expect(c.inbound.map((u) => u.id)).toContain('CN2949');
     expect(c.inbound.every((u) => u.train)).toBe(true);
-    expect(c.vicinity.length).toBe(5);
+    expect(c.vicinity.length).toBe(7);
+    expect(c.vicinity.map((u) => u.id)).toEqual(expect.arrayContaining(['CN2237', 'CN3409']));   // Saskatchewan line points
     const ranks = c.vicinity.map(arrivalRank);
     expect(ranks).toEqual([...ranks].sort((x, y) => x - y));   // by arrival: in a yard now, then by ETA
     expect(c.committed).toBe(2);

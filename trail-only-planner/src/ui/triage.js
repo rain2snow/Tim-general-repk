@@ -73,7 +73,7 @@ export function renderTriageExplorer() {
     else if (!u.rawShop && u.targetShop && u.tier.startsWith('T3C')) sc += ` <span class="badge badge-blue">Auto-Tagged</span>`;
     if (u.override && u.override.manualShopOverride === 'MP') sc = `<span class="badge badge-blue">MP</span>`;
     else if (u.override && u.override.manualShopOverride === 'NONE') sc = `<span class="badge">Not assigned</span>`;
-    if (u.shopBasis) sc += ` <span class="badge" title="${escapeHtml(describeShopBasis(u.shopBasis))}">≈ nearest</span>`;
+    if (u.shopBasis) sc += ` <span class="badge" title="${escapeHtml(describeShopBasis(u.shopBasis))}">≈ ${u.shopBasis.method === 'PROVINCE' ? 'province' : 'nearest'}</span>`;
     if (u.unmappedShopWarning) sc += ` <span class="badge badge-amber">Unknown:${escapeHtml(u.rawShop)}</span>`;
     if (u.override && (u.override.manualShopOverride || u.override.holdInYardIntercept || u.override.verifiedQuickFix || u.override.plannerNote || u.override.etaWindowOverride || u.override.poolOverride)) sc += ` <span class="badge badge-blue">Edited</span>`;
     const isConf = Boolean(u.override?.confirmedAddressed), flags = [];

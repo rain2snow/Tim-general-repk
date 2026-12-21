@@ -93,6 +93,11 @@ locomotive committed on the outgoing report is scored against the new one (`src/
   a rough point for its state / province, then the LMS subregion's shop. The mapping takes no pit slot and
   does not change the action. Exception units that were on the NOC tab now go to that shop's email.
   (`src/core/nearestShop.js`; `scripts/build-station-geo.mjs` regenerates `src/core/stationGeo.js`.)
+* **Saskatchewan goes to SYM**: a line point unit (sitting in a non-shop yard, or on a train to a non-shop
+  station) whose station is in Saskatchewan is planned to SYM, not EDM, whether the LMS tag says EDM or
+  Edmonton is closer. It is marked **≈ province** in the triage and Shop Breakdown and explained in the
+  Inspector. A unit on a train to a shop or metro yard (e.g. Saskatoon to Thornton) keeps that shop, and a
+  planner's manual shop override still wins. Rule table: `PROVINCE_SHOP` in `src/core/nearestShop.js`.
 * **Manual shop override** also offers **MP — Motive Power handles it** (no shop; action "Motive Power to
   Handle", listed on the NOC / MP exceptions email and under Motive Power in the lock summary) and **Not
   assigned — no shop** (no shop, no nearest mapping, action "Not Assigned (Planner)").

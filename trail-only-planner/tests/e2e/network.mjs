@@ -37,7 +37,11 @@ check(/WRL/.test(wat) && /Auto-Tagged/.test(wat), 'CN3258 inbound to Waterloo is
 
 // nearest repair location
 const nearest = await page.$$eval('#triageTableBody tr', (rows) => rows.filter((r) => r.textContent.includes('≈ nearest')).length);
-check(nearest === 37, `37 units with no shop mapped to the nearest repair location (got ${nearest})`);
+check(nearest === 35, `35 units with no shop mapped to the nearest repair location (got ${nearest})`);
+const province = await page.$$eval('#triageTableBody tr', (rows) => rows.filter((r) => r.textContent.includes('≈ province')).map((r) => r.dataset.unitId).sort());
+check(province.join() === 'CN2237,CN2616,CN3409', `Saskatchewan line points go to SYM by the province rule (${province.join()})`);
+const humboldt = await page.textContent('#triageTableBody tr[data-unit-id="CN3409"]');
+check(/SYM/.test(humboldt) && /was EDM/.test(humboldt), 'CN3409 tagged EDM on a train to Humboldt SK is planned to SYM');
 const unassigned = await page.$$eval('#triageTableBody tr', (rows) => rows.filter((r) => r.children[3] && r.children[3].textContent.trim() === '—').length);
 check(unassigned === 0, 'no unit is left without a shop');
 const yetter = await page.textContent('#triageTableBody tr[data-unit-id="CN8852"]');

@@ -19,6 +19,18 @@ export const SUBREGION_SHOP = {
   'GREAT LAKES': 'MAC', 'CHAMPLAIN': 'TAS', 'CENTRAL': 'WCT', 'MIDWEST': 'PRO', 'GULF': 'MEM', 'IOWA': 'WRL'
 };
 
+/** Provinces whose line points are planned to one shop whatever the distance or LMS tag (Tim, 2026-12-21: Saskatchewan to SYM, not EDM). */
+export const PROVINCE_SHOP = { SK: 'SYM' };
+
+/** The province rule for a unit at, or on a train to, a line point: -> the same shape as nearestShopFor, or null. */
+export function provinceShopFor(u, shops = SHOP_CODES) {
+  const st = u.train ? u.canonDest : u.canonPresent;
+  const s = st && PROVINCE_SHOP[String(st).trim().slice(-2)];
+  if (!s || !shops.includes(s)) return null;
+  const g = STATION_GEO[st];
+  return { shop: s, method: 'PROVINCE', from: st, km: g && SHOP_GEO[s] ? Math.round(haversineKm(g, SHOP_GEO[s])) : null };
+}
+
 export function haversineKm([la1, lo1], [la2, lo2]) {
   const r = Math.PI / 180, dLa = (la2 - la1) * r, dLo = (lo2 - lo1) * r;
   const a = Math.sin(dLa / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(dLo / 2) ** 2;
@@ -37,9 +49,11 @@ export function closestShop(pt, shops = SHOP_CODES) {
 }
 
 /**
- * @returns {{shop:string, method:'DEST'|'PRESENT'|'STATE'|'SUBREGION', from:string, km:number|null}|null}
+ * @returns {{shop:string, method:'PROVINCE'|'DEST'|'PRESENT'|'STATE'|'SUBREGION', from:string, km:number|null}|null}
  */
 export function nearestShopFor(u, shops = SHOP_CODES) {
+  const rule = provinceShopFor(u, shops);
+  if (rule) return rule;
   const tries = u.train ? [['DEST', u.canonDest], ['PRESENT', u.canonPresent]] : [['PRESENT', u.canonPresent], ['DEST', u.canonDest]];
   for (const [method, st] of tries) {
     const g = st && STATION_GEO[st];
@@ -60,6 +74,7 @@ export function nearestShopFor(u, shops = SHOP_CODES) {
 
 export function describeShopBasis(b) {
   if (!b) return '';
+  if (b.method === 'PROVINCE') return `${b.from.slice(-2)} line points are planned to ${b.shop} (province rule)`;
   if (b.method === 'STATE') return `Nearest repair location by state / province (${b.from.slice(-2)})`;
   if (b.method === 'SUBREGION') return `Nearest repair location by subregion (${b.from})`;
   return `Nearest repair location to ${b.method === 'DEST' ? 'train destination' : 'present location'} (~${b.km} km straight line)`;

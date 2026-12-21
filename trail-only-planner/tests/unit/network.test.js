@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { SHOP_CODES, LRC_GROUPS } from '../../src/core/constants.js';
-import { nearestShopFor, haversineKm, describeShopBasis } from '../../src/core/nearestShop.js';
+import { nearestShopFor, provinceShopFor, haversineKm, describeShopBasis } from '../../src/core/nearestShop.js';
 import { lrcTabKeys, lrcTabKeyFor, lrcScopeShops } from '../../src/core/lrcHtml.js';
 import { plan, baseState } from './helpers.js';
 
@@ -19,15 +19,29 @@ describe('network additions', () => {
   });
   it('the sample leaves no unit without a shop and the nearest mapping takes no slot', () => {
     const p = plan(), n = p.units.filter((u) => u.shopBasis);
-    expect(n.length).toBe(37);
+    expect(n.length).toBe(38);
     expect(p.units.filter((u) => !u.targetShop).length).toBe(0);
     expect(n.some((u) => u.slotAllocated)).toBe(false);
     expect(p.byId.get('CN3258')).toMatchObject({ targetShop: 'WRL', action: 'AUTO_TAG_AND_STAGE' });
   });
   it('the fallback can be switched off', () => {
     const p = plan(baseState({ nearestShopFallback: false }));
-    expect(p.units.filter((u) => u.shopBasis).length).toBe(0);
-    expect(p.units.filter((u) => !u.targetShop).length).toBe(37);
+    expect(p.units.filter((u) => u.shopBasis).map((u) => u.shopBasis.method)).toEqual(['PROVINCE', 'PROVINCE', 'PROVINCE']);
+    expect(p.units.filter((u) => !u.targetShop).length).toBe(35);
+  });
+  it('plans Saskatchewan line points to SYM, not EDM, by tag or by distance', () => {
+    const p = plan();
+    expect(p.byId.get('CN3409')).toMatchObject({ rawShop: 'EDM', targetShop: 'SYM', shopBasis: { method: 'PROVINCE', from: 'HUMBOLDT SK' } });
+    expect(p.byId.get('CN2237')).toMatchObject({ targetShop: 'SYM', shopBasis: { method: 'PROVINCE', from: 'NBATTLEFOSK' } });
+    expect(p.units.filter((u) => /SK$/.test(u.train ? u.canonDest : u.canonPresent)).map((u) => u.targetShop)).not.toContain('EDM');
+    expect(p.byId.get('CN3144')).toMatchObject({ targetShop: 'THO' });   // on a train out of Saskatchewan to Thornton: that shop
+    expect(provinceShopFor({ train: 'X', canonDest: 'EDMONTON AB', canonPresent: 'SASKATOONSK' })).toBeNull();
+    expect(describeShopBasis({ method: 'PROVINCE', shop: 'SYM', from: 'HUMBOLDT SK' })).toBe('SK line points are planned to SYM (province rule)');
+  });
+  it('a planner shop override still wins over the province rule', () => {
+    const p = plan(baseState({ unitOverrides: { CN3409: { manualShopOverride: 'EDM' } } }));
+    expect(p.byId.get('CN3409')).toMatchObject({ targetShop: 'EDM' });
+    expect(p.byId.get('CN3409').shopBasis).toBeUndefined();
   });
   it('WCT + KIR share one LRC tab where Woodcrest was', () => {
     expect(LRC_GROUPS.CHI.shops).toEqual(['WCT', 'KIR']);

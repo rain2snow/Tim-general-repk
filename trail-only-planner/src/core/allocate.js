@@ -3,7 +3,7 @@
  * 9-bucket ETA window, outbound miss-fallback and linepoint shop-truck eligibility.
  */
 import { SHOP_CODES, SHOP_SET, EXCEPTION_ACTIONS, WINTER_RANK, STANDARD_RANK, LEGACY_NETWORK, NON_SHOP_OVERRIDES, ETA_OVERRIDE_OFFSET, isValidEtaOverride, isValidPoolOverride } from './constants.js';
-import { nearestShopFor } from './nearestShop.js';
+import { nearestShopFor, provinceShopFor } from './nearestShop.js';
 import { DefectClassifier } from './classify.js';
 
 export function resolveLrcPoolKey(u) { return EXCEPTION_ACTIONS.has(u.action) ? 'SEC_C' : (u.isHeavyPool ? 'SEC_B' : 'SEC_A'); }
@@ -150,6 +150,10 @@ export const TriageAllocator = {
       }
       // rebuild: a unit left with no shop is mapped to the closest repair location (no slot is taken)
       let shopBasis = null;
+      if (!manualShop && !nonShop && !LEGACY_NETWORK && (tier === 'T5_ON_TRAIN_NON_SHOP' || tier === 'T6_YARD_STATIONARY_NON_SHOP')) {
+        const rule = provinceShopFor(base);
+        if (rule && rule.shop !== targetShop) { targetShop = rule.shop; shopBasis = rule; }
+      }
       if (!targetShop && !nonShop && !LEGACY_NETWORK && state.nearestShopFallback !== false) { const n = nearestShopFor(base); if (n) { targetShop = n.shop; shopBasis = n; } }
       const resolvedAction = finalAction || candidateAction;
       const activeMetroHub = (tier === 'T4A_INBOUND_METRO_TAGGED' || tier === 'T4B_INBOUND_METRO_UNTAGGED') ? base.destMetroHub : (tier === 'T4C_AT_METRO_STATIONARY' ? base.presMetroHub : null);

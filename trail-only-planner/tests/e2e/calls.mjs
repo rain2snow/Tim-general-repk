@@ -44,7 +44,7 @@ check(bd.suggestedFilename() === 'trail-only-shop-breakdown-2026-12-02.html' && 
 const [bdc] = await Promise.all([page.waitForEvent('download'), page.click('#bdCsvBtn')]);
 check(bdc.suggestedFilename() === 'trail-only-shop-breakdown-2026-12-02.csv', 'and as a CSV');
 const heads = await page.$$eval('.call-section-head strong', (h) => h.map((x) => x.textContent));
-check(heads[0] === 'At the shop now (3)' && /^Inbound by train \(9\)/.test(heads[1]) && /^In the vicinity: shop truck candidates \(5\)/.test(heads[2]), `the call lists at shop, inbound and nearby units (${heads.join(' | ')})`);
+check(heads[0] === 'At the shop now (3)' && /^Inbound by train \(9\)/.test(heads[1]) && /^In the vicinity: shop truck candidates \(7\)/.test(heads[2]), `the call lists at shop, inbound and nearby units (${heads.join(' | ')})`);
 await page.click('[data-call-commit="CN3066"]');
 await page.click('[data-call-commit="CN2949"]');
 await flush();
