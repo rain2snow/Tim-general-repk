@@ -345,11 +345,12 @@ Shift Handoff (.json). Rebuild only.
 
 ## ⟲ History: roll back a sync (hosted)
 
-Next to ⇅ Sync and ↺ Revert. Every Sync that changes the shared plan also saves it in a ring of 5 KV keys
-`hist:<rev % 5>` (value `{ rev, savedAt, by, state }`, metadata `{ rev, savedAt, by, file, date, committed,
+Next to ⇅ Sync and ↺ Revert. Every Sync that changes the shared plan also saves it in a ring of 10 KV keys
+`hist:<rev % 10>` (value `{ rev, savedAt, by, state }`, metadata `{ rev, savedAt, by, file, date, committed,
 notes, overrides }` from `historySummary`). That is one more KV write per Sync and nothing else automatic.
 Opening ⟲ History does one `GET api/state?history=1` (a KV list of `hist:`) and lists the kept syncs newest
 first, the current one marked. **Restore** (`POST api/state?rollback=<rev>`, `rollbackTo` in `ui/sharedState.js`)
 writes that plan back as a new revision (so other planners get it on their next Sync), saves it in the ring and
 logs a `ROLLBACK` entry; a restore can be undone from the same list. It is refused while the window has unsynced
-changes (Sync or ↺ Revert first). `ui/syncHistory.js` draws the list.
+changes (Sync or ↺ Revert first). `ui/syncHistory.js` draws the list. The ring was 5 keys before v1.5.67; syncs
+saved then (`hist:<rev % 5>`) stay listed and restorable until newer syncs overwrite their slots.

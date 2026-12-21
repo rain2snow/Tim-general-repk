@@ -59,16 +59,16 @@ describe('api/state', () => {
 });
 
 describe('api/state sync history and rollback', () => {
-  it('keeps the plan of each of the last 5 syncs, one extra write per sync', async () => {
+  it('keeps the plan of each of the last 10 syncs, one extra write per sync', async () => {
     const e = env();
     const w0 = e.TRAIL_KV.writes;
     await call(stateApi, e, 'PATCH', { by: 'Ann', ops: [{ coll: 'overrides', key: 'CN1', value: { confirmedAddressed: true } }], entries: [] });
     expect(e.TRAIL_KV.writes - w0).toBe(2);   // the plan and its history slot
-    for (let i = 2; i <= 7; i++) await call(stateApi, e, 'PATCH', commit('CN' + i, i % 2 ? 'Ann' : 'Bo'));
+    for (let i = 2; i <= 12; i++) await call(stateApi, e, 'PATCH', commit('CN' + i, i % 2 ? 'Ann' : 'Bo'));
     const h = await (await call(stateApi, e, 'GET', undefined, 'http://x/api/state?history=1')).json();
-    expect(h.rev).toBe(7);
-    expect(h.states.map((x) => x.rev)).toEqual([7, 6, 5, 4, 3]);
-    expect(h.states[0]).toMatchObject({ by: 'Ann', committed: 7, overrides: 7 });
+    expect(h.rev).toBe(12);
+    expect(h.states.map((x) => x.rev)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+    expect(h.states[0]).toMatchObject({ by: 'Bo', committed: 12, overrides: 12 });
   });
   it('rolls back to a kept sync as a new revision, logged, and can be undone', async () => {
     const e = env();
@@ -86,9 +86,25 @@ describe('api/state sync history and rollback', () => {
   });
   it('refuses a sync that is no longer kept', async () => {
     const e = env();
-    for (let i = 1; i <= 6; i++) await call(stateApi, e, 'PATCH', commit('CN' + i));
+    for (let i = 1; i <= 11; i++) await call(stateApi, e, 'PATCH', commit('CN' + i));
     expect((await call(stateApi, e, 'POST', { by: 'Tim' }, 'http://x/api/state?rollback=1')).status).toBe(404);
     expect((await call(stateApi, e, 'POST', { by: 'Tim' }, 'http://x/api/state?rollback=junk')).status).toBe(404);
+  });
+});
+
+describe('api/state history saved by the old 5-slot ring', () => {
+  it('still lists and restores those syncs until newer ones overwrite their slots', async () => {
+    const e = env();
+    for (let i = 1; i <= 5; i++) await call(stateApi, e, 'PATCH', commit('CN' + i));
+    const kv = e.TRAIL_KV;
+    const saved = await Promise.all([...kv.values.keys()].filter((k) => k.startsWith('hist:')).map(async (k) => [k, await kv.getWithMetadata(k)]));
+    for (const [k] of saved) await kv.delete(k);
+    for (const [, { value, metadata }] of saved) await kv.put(`hist:${metadata.rev % 5}`, value, { metadata });
+    await call(stateApi, e, 'PATCH', commit('CN6'));
+    const h = await (await call(stateApi, e, 'GET', undefined, 'http://x/api/state?history=1')).json();
+    expect(h.states.map((x) => x.rev)).toEqual([6, 5, 4, 3, 2, 1]);
+    const r = await (await call(stateApi, e, 'POST', { by: 'Tim' }, 'http://x/api/state?rollback=5')).json();
+    expect(Object.keys(r.state.overrides)).toEqual(['CN1', 'CN2', 'CN3', 'CN4', 'CN5']);
   });
 });
 

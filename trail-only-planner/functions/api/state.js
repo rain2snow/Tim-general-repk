@@ -5,7 +5,7 @@
 //   state                    { rev, savedAt, by, state }, metadata { rev }
 //   log:<ISO at>:<rev>:<id>  { at, by, rev, entries: [{ id, unit, kind, text }] }, one key per PATCH
 //                            (also in the key's metadata when it fits in 1 KB, so listing a day is cheap)
-//   hist:<rev % 5>           the plan as saved by each of the last 5 syncs { rev, savedAt, by, state },
+//   hist:<rev % 10>          the plan as saved by each of the last 10 syncs { rev, savedAt, by, state },
 //                            metadata { rev, savedAt, by, ...historySummary } (one more write per sync)
 // GET            -> { rev, savedAt, by, state } or { rev: 0, state: null }; ?since=<rev> -> 204 when unchanged
 // GET ?history=1 -> { rev, states: [{ rev, savedAt, by, file, date, committed, notes, overrides }] }, newest
@@ -14,7 +14,7 @@
 // PATCH { by, ops, entries } applies the ops (src/core/shared.js), bumps rev, logs the entries -> { rev, state }.
 // KV has no compare-and-swap: two PATCHes at the same instant can lose one op. Ops are per key (one unit,
 // one shop), so the window is small. The login middleware runs first.
-import { applyOps, emptyShared, opError, LOG_KINDS, HISTORY_KEEP, historySummary } from '../../src/core/shared.js';
+import { applyOps, emptyShared, opError, LOG_KINDS, HISTORY_KEEP, HISTORY_KEEP_OLD, historySummary } from '../../src/core/shared.js';
 
 const KEY = 'state';
 const MAX_BODY = 1024 * 1024;
@@ -39,7 +39,7 @@ export function bodyError(msg) {
   return '';
 }
 
-const histKey = (rev) => `hist:${rev % HISTORY_KEEP}`;
+const histKey = (rev, keep = HISTORY_KEEP) => `hist:${rev % keep}`;
 
 /** Save the shared plan as written by a sync, in its history slot. */
 async function putHistory(kv, out) {
@@ -61,7 +61,7 @@ export async function onRequest({ request, env }) {
   const url = new URL(request.url);
   if (request.method === 'GET' && url.searchParams.get('history')) {
     const [{ keys }, cur] = await Promise.all([kv.list({ prefix: 'hist:' }), kv.getWithMetadata(KEY)]);
-    const states = keys.map((k) => k.metadata).filter((m) => m && typeof m.rev === 'number').sort((a, b) => b.rev - a.rev);
+    const states = keys.map((k) => k.metadata).filter((m) => m && typeof m.rev === 'number').sort((a, b) => b.rev - a.rev).slice(0, HISTORY_KEEP);
     return json({ rev: (cur.metadata && cur.metadata.rev) || 0, states });
   }
 
@@ -69,7 +69,9 @@ export async function onRequest({ request, env }) {
     const want = Number(url.searchParams.get('rollback'));
     let msg = {};
     try { msg = JSON.parse((await request.text()) || '{}') || {}; } catch { return json({ error: 'Not JSON.' }, 400); }
-    const h = Number.isInteger(want) && want > 0 ? await kv.get(histKey(want), 'json') : null;
+    const valid = Number.isInteger(want) && want > 0;
+    let h = valid ? await kv.get(histKey(want), 'json') : null;
+    if (valid && (!h || h.rev !== want)) h = await kv.get(histKey(want, HISTORY_KEEP_OLD), 'json');
     if (!h || h.rev !== want) return json({ error: `Sync #${want} is no longer kept (only the last ${HISTORY_KEEP} are).` }, 404);
     const by = String(msg.by || '').trim().slice(0, 60) || 'unknown', at = new Date().toISOString();
     const cur = (await kv.get(KEY, 'json')) || { rev: 0 };

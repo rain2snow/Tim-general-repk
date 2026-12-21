@@ -225,7 +225,9 @@ export const LOG_KINDS = ['COMMIT', 'UNCOMMIT', 'QUICKFIX', 'QUICKFIX_UNDO', 'HO
   'CHECK', 'CHECK_CLOSED', 'CHECK_AT_SHOP', 'CHECK_IN_TRANSIT', 'CHECK_MISSED', 'CALL', 'CALL_UNDO', 'LOCK', 'ETA', 'PLAN', 'ROLLBACK'];
 
 /** Synced plans kept on the server for ⟲ Sync history (one KV key per slot, a ring of this many). */
-export const HISTORY_KEEP = 5;
+export const HISTORY_KEEP = 10;
+/** The ring size before it grew to HISTORY_KEEP; those slots stay readable until overwritten. */
+export const HISTORY_KEEP_OLD = 5;
 
 /** A short description of a shared state for the sync history list (fits in KV key metadata). */
 export function historySummary(sh) {

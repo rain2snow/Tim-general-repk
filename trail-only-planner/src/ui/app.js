@@ -73,7 +73,7 @@ function renderSync() {
     btn.insertAdjacentElement('afterend', rev);
     const hist = document.createElement('button');
     hist.type = 'button'; hist.id = 'syncHistoryBtn'; hist.className = 'btn btn-dark';
-    hist.title = 'Roll the shared plan back to one of the last 5 syncs';
+    hist.title = 'Roll the shared plan back to one of the last 10 syncs';
     hist.textContent = '⟲ History';
     hist.addEventListener('click', () => openSyncHistory());
     rev.insertAdjacentElement('afterend', hist);
