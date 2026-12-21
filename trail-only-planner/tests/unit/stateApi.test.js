@@ -4,6 +4,7 @@ import { onRequest as login } from '../../functions/_middleware.js';
 import { onRequest as stateApi } from '../../functions/api/state.js';
 import { onRequest as activityApi } from '../../functions/api/activity.js';
 import { memoryKv } from '../fixtures/memoryKv.js';
+import { RECENT_LOG_KEEP } from '../../src/core/shared.js';
 
 const env = () => ({ TRAIL_KV: memoryKv() });
 const call = (fn, e, method = 'GET', body, url = 'http://x/api/state') => fn({ env: e, request: new Request(url, { method, body: body === undefined ? undefined : JSON.stringify(body) }) });
@@ -89,6 +90,32 @@ describe('api/state sync history and rollback', () => {
     for (let i = 1; i <= 11; i++) await call(stateApi, e, 'PATCH', commit('CN' + i));
     expect((await call(stateApi, e, 'POST', { by: 'Tim' }, 'http://x/api/state?rollback=1')).status).toBe(404);
     expect((await call(stateApi, e, 'POST', { by: 'Tim' }, 'http://x/api/state?rollback=junk')).status).toBe(404);
+  });
+});
+
+describe('api/state recent log', () => {
+  it('carries the newest log entries with the plan, so the page-open read brings the Action Log', async () => {
+    const e = env();
+    await call(stateApi, e, 'PATCH', commit('CN1', 'Ann'));
+    const r = await (await call(stateApi, e, 'PATCH', commit('CN2', 'Bo'))).json();
+    expect(r.log.map((x) => [x.by, x.unit, x.kind, x.id])).toEqual([['Ann', 'CN1', 'COMMIT', 'e-CN1'], ['Bo', 'CN2', 'COMMIT', 'e-CN2']]);
+    const got = await (await call(stateApi, e)).json();
+    expect(got.log).toEqual(r.log);
+    expect(got.log[0].at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(JSON.parse(e.TRAIL_KV.values.get('hist:2')).log).toBeUndefined();   // history keeps the plan only
+  });
+  it('keeps only the newest entries', async () => {
+    const e = env();
+    for (let i = 1; i <= RECENT_LOG_KEEP + 3; i++) await call(stateApi, e, 'PATCH', commit('CN' + i));
+    const got = await (await call(stateApi, e)).json();
+    expect(got.log.length).toBe(RECENT_LOG_KEEP);
+    expect(got.log.at(-1).unit).toBe('CN' + (RECENT_LOG_KEEP + 3));
+  });
+  it('adds a rollback to the recent log', async () => {
+    const e = env();
+    for (let i = 1; i <= 2; i++) await call(stateApi, e, 'PATCH', commit('CN' + i));
+    const r = await (await call(stateApi, e, 'POST', { by: 'Tim' }, 'http://x/api/state?rollback=1')).json();
+    expect(r.log.at(-1)).toMatchObject({ by: 'Tim', kind: 'ROLLBACK' });
   });
 });
 

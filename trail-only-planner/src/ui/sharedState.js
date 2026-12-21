@@ -31,6 +31,7 @@ export const sync = { hosted: false, status: 'local', at: null, error: '' };
 let logged = null;     // shared state as of the last log entry
 let base = null;       // hosted: the server state this browser's copy derives from (plus what it has sent)
 let rev = 0;
+let unreached = false;   // hosted, but the shared plan did not load when the page opened: the next Sync loads it
 let outbox = [];       // log entries not yet sent to the server
 let remote = null;     // newer server state waiting until the planner is not mid-edit
 let timer = 0, firstAt = 0, pushing = false;
@@ -38,17 +39,22 @@ let hooks = { recompute: () => {}, renderSync: () => {} };
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-/** Hosted only: GET api/state before the app starts. -> { rev, state } or null (not hosted / no server). */
+/**
+ * Hosted only: GET api/state before the app starts. -> { rev, state }; { failed: error } when the site has
+ * the API but the read failed (network, timeout, server error); null when not hosted (file://, no API).
+ */
 export async function fetchSharedState() {
   if (!/^https?:$/.test(location.protocol)) return null;
   try {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);   // a full report can be slow on a cold edge
     const res = await fetch(API, { cache: 'no-store', signal: ctl.signal });
     clearTimeout(t);
-    if (!res.ok || !(res.headers.get('Content-Type') || '').includes('json')) return null;
+    const json = (res.headers.get('Content-Type') || '').includes('json');
+    if (res.status >= 500) return { failed: (json && (await res.json().catch(() => ({}))).error) || `HTTP ${res.status}` };
+    if (!res.ok || !json) return null;
     const body = await res.json();
-    return body && typeof body.rev === 'number' ? body : null;
-  } catch { return null; }
+    return body && typeof body.rev === 'number' ? body : { failed: 'unexpected answer' };
+  } catch (err) { return { failed: err.name === 'AbortError' ? 'timed out' : (err.message || String(err)) }; }
 }
 
 /** The planner is mid-edit: typing, a dialog or a filter popover is open. Remote changes wait. */
@@ -81,6 +87,15 @@ function appendLog(entries) {
   appState.log = mergeLogs(appState.log, entries, LOG_MAX);
   saveLog(appState.log);
 }
+
+/** The newest shared log entries that come with the plan (page open, Sync): other planners' Action Log lines. */
+function takeLog(entries) {
+  if (!Array.isArray(entries) || !entries.length) return;
+  const before = appState.log.length;
+  appendLog(entries);
+  if (appState.log.length !== before && logReady) hooks.recompute({ fromSync: true, logOnly: true });
+}
+let logReady = false;   // the first render has happened (the page-open log needs no extra render)
 
 /** Log this browser's changes since the last entry; returns the new entries. */
 function logLocal(cur) {
@@ -117,6 +132,7 @@ async function push() {
     outbox = outbox.slice(sending.length); saveOutbox(outbox);
     base = applyOps(base, ops);
     // the server state is ours plus anything others sent since our last pull
+    takeLog(body.log);
     if (body.state && !same(body.state, base)) remote = { rev: body.rev, state: body.state };
     else { rev = body.rev; saveBase({ rev, state: base }); }
     sync.status = 'ok'; sync.at = new Date(); sync.error = '';
@@ -147,9 +163,10 @@ function adoptRemote() {
 async function poll() {
   if (!sync.hosted) return;
   try {
-    const res = await fetch(`${API}?since=${rev}`, { cache: 'no-store' });
-    if (res.status === 200) { const body = await res.json(); if (body && body.rev > rev) remote = { rev: body.rev, state: body.state || emptyShared() }; }
+    const res = await fetch(unreached ? API : `${API}?since=${rev}`, { cache: 'no-store' });
+    if (res.status === 200) { const body = await res.json(); if (body && body.rev > rev) remote = { rev: body.rev, state: body.state || emptyShared() }; takeLog(body && body.log); }
     else if (res.status !== 204) throw new Error(`HTTP ${res.status}`);
+    unreached = false;
     if (sync.status === 'offline') sync.status = 'ok';
   } catch (err) { sync.status = 'offline'; sync.error = err.message || String(err); }
   await pullLog();
@@ -188,6 +205,7 @@ export function noteChange() { schedule(); }
 /** Take the current state as logged without an entry (the built-in sample loaded at first start). Hosted: seeds an empty server. */
 export function resetLogged() {
   logged = toShared(appState);
+  if (unreached && !base) base = logged;
   savePlan(appState);
   hooks.renderSync();
 }
@@ -250,6 +268,7 @@ export async function rollbackTo(r) {
     if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
     remote = null;
     base = body.state || emptyShared(); rev = body.rev; saveBase({ rev, state: base });
+    takeLog(body.log);
     setLocal(base);
     logged = toShared(appState);
     savePlan(appState);
@@ -287,7 +306,20 @@ export function pendingCount() {
 export function initSync({ server, recompute, renderSync }) {
   hooks = { recompute, renderSync };
   appState.log = loadLog();
-  if (server) {
+  if (server && !server.failed) takeLog(server.log);
+  logReady = true;
+  if (server && server.failed) {
+    // a failed read must not turn the shared site into a private copy: show this browser's copy (or the sample)
+    // and load the shared plan on the next Sync, with whatever was changed here on top
+    sync.hosted = true; sync.status = 'offline'; sync.error = `The shared plan did not load (${server.failed}).`;
+    unreached = true;
+    outbox = loadOutbox();
+    const saved = loadBase();
+    // with nothing saved here, the built-in sample loads after this: it becomes the base then (resetLogged), so it is never sent as a change
+    base = saved ? saved.state : (appState.rawRows.length ? toShared(appState) : null); rev = -1;
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') flushNow(); });
+    window.addEventListener('beforeunload', warnOnLeave);
+  } else if (server) {
     sync.hosted = true; sync.status = 'ok';
     outbox = loadOutbox();
     const saved = loadBase();
@@ -310,6 +342,7 @@ export function initSync({ server, recompute, renderSync }) {
 export function syncLabel() {
   if (!sync.hosted) return { text: 'Saved in this browser', cls: '' };
   if (sync.status === 'saving') return { text: 'Syncing…', cls: '' };
+  if (unreached) return { text: 'Shared plan not loaded: press ⇅ Sync', cls: 'warn', hint: 'The shared plan did not load when this page opened, so this is this browser\'s copy (or the built-in sample). Press ⇅ Sync to load it; changes made here are kept on top.' };
   if (sync.status === 'offline') return { text: 'Sync failed: changes kept here', cls: 'warn' };
   const n = pendingCount(), t = sync.at ? sync.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   if (n) return { text: `${n} change${n === 1 ? '' : 's'} not synced`, cls: 'warn', hint: 'Only this window has them. Press ⇅ Sync to share them; other windows see them after their own Sync or a reload.' };

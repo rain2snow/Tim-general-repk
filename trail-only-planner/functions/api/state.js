@@ -2,19 +2,20 @@
 // shift date, winter priority, pit capacity, unit commitments / overrides / notes, audit baseline),
 // and the accountability log of who changed what.
 // KV binding TRAIL_KV:
-//   state                    { rev, savedAt, by, state }, metadata { rev }
+//   state                    { rev, savedAt, by, state, log }, metadata { rev }; log = the newest RECENT_LOG_KEEP
+//                            entries [{ id, at, by, unit, kind, text }], so the page-open read brings the Action Log too
 //   log:<ISO at>:<rev>:<id>  { at, by, rev, entries: [{ id, unit, kind, text }] }, one key per PATCH
 //                            (also in the key's metadata when it fits in 1 KB, so listing a day is cheap)
 //   hist:<rev % 10>          the plan as saved by each of the last 10 syncs { rev, savedAt, by, state },
 //                            metadata { rev, savedAt, by, ...historySummary } (one more write per sync)
-// GET            -> { rev, savedAt, by, state } or { rev: 0, state: null }; ?since=<rev> -> 204 when unchanged
+// GET            -> { rev, savedAt, by, state, log } or { rev: 0, state: null }; ?since=<rev> -> 204 when unchanged
 // GET ?history=1 -> { rev, states: [{ rev, savedAt, by, file, date, committed, notes, overrides }] }, newest
 //                   first (one KV list; only when a planner opens ⟲ History)
-// POST ?rollback=<rev> { by } -> makes that saved plan the shared plan again as a new rev, logs it -> { rev, state }
-// PATCH { by, ops, entries } applies the ops (src/core/shared.js), bumps rev, logs the entries -> { rev, state }.
+// POST ?rollback=<rev> { by } -> makes that saved plan the shared plan again as a new rev, logs it -> { rev, state, log }
+// PATCH { by, ops, entries } applies the ops (src/core/shared.js), bumps rev, logs the entries -> { rev, state, log }.
 // KV has no compare-and-swap: two PATCHes at the same instant can lose one op. Ops are per key (one unit,
 // one shop), so the window is small. The login middleware runs first.
-import { applyOps, emptyShared, opError, LOG_KINDS, HISTORY_KEEP, HISTORY_KEEP_OLD, historySummary } from '../../src/core/shared.js';
+import { applyOps, emptyShared, opError, LOG_KINDS, HISTORY_KEEP, HISTORY_KEEP_OLD, RECENT_LOG_KEEP, historySummary } from '../../src/core/shared.js';
 
 const KEY = 'state';
 const MAX_BODY = 1024 * 1024;
@@ -40,10 +41,11 @@ export function bodyError(msg) {
 }
 
 const histKey = (rev, keep = HISTORY_KEEP) => `hist:${rev % keep}`;
+const withLog = (log, at, by, entries) => [...(log || []), ...entries.map((e) => ({ id: e.id, at, by, unit: e.unit || null, kind: e.kind, text: e.text }))].slice(-RECENT_LOG_KEEP);
 
 /** Save the shared plan as written by a sync, in its history slot. */
 async function putHistory(kv, out) {
-  await kv.put(histKey(out.rev), JSON.stringify(out), { metadata: Object.assign({ rev: out.rev, savedAt: out.savedAt, by: out.by }, historySummary(out.state)) });
+  await kv.put(histKey(out.rev), JSON.stringify({ rev: out.rev, savedAt: out.savedAt, by: out.by, state: out.state }), { metadata: Object.assign({ rev: out.rev, savedAt: out.savedAt, by: out.by }, historySummary(out.state)) });
 }
 
 async function putLog(kv, at, by, rev, entries) {
@@ -75,12 +77,13 @@ export async function onRequest({ request, env }) {
     if (!h || h.rev !== want) return json({ error: `Sync #${want} is no longer kept (only the last ${HISTORY_KEEP} are).` }, 404);
     const by = String(msg.by || '').trim().slice(0, 60) || 'unknown', at = new Date().toISOString();
     const cur = (await kv.get(KEY, 'json')) || { rev: 0 };
-    const out = { rev: cur.rev + 1, savedAt: at, by, state: h.state || emptyShared() };
+    const when = String(h.savedAt || '').replace('T', ' ').slice(0, 16);
+    const entry = { id: Math.random().toString(36).slice(2, 12), unit: null, kind: 'ROLLBACK', text: `Rolled the shared plan back to sync #${want} (${h.by || 'unknown'}, ${when} UTC)` };
+    const out = { rev: cur.rev + 1, savedAt: at, by, state: h.state || emptyShared(), log: withLog(cur.log, at, by, [entry]) };
     await kv.put(KEY, JSON.stringify(out), { metadata: { rev: out.rev } });
     await putHistory(kv, out);
-    const when = String(h.savedAt || '').replace('T', ' ').slice(0, 16);
-    await putLog(kv, at, by, out.rev, [{ id: Math.random().toString(36).slice(2, 12), unit: null, kind: 'ROLLBACK', text: `Rolled the shared plan back to sync #${want} (${h.by || 'unknown'}, ${when} UTC)` }]);
-    return json({ rev: out.rev, state: out.state });
+    await putLog(kv, at, by, out.rev, [entry]);
+    return json({ rev: out.rev, state: out.state, log: out.log });
   }
 
   if (request.method === 'GET') {
@@ -106,14 +109,14 @@ export async function onRequest({ request, env }) {
     }));
 
     const cur = (await kv.get(KEY, 'json')) || { rev: 0, state: null };
-    let out = { rev: cur.rev, state: cur.state };
+    let out = { rev: cur.rev, state: cur.state, log: cur.log || [] };
     if (msg.ops.length) {
-      out = { rev: cur.rev + 1, savedAt: at, by, state: applyOps(cur.state || emptyShared(), msg.ops) };
+      out = { rev: cur.rev + 1, savedAt: at, by, state: applyOps(cur.state || emptyShared(), msg.ops), log: withLog(cur.log, at, by, entries) };
       await kv.put(KEY, JSON.stringify(out), { metadata: { rev: out.rev } });
       await putHistory(kv, out);
     }
     if (entries.length) await putLog(kv, at, by, out.rev, entries);
-    return json({ rev: out.rev, state: out.state });
+    return json({ rev: out.rev, state: out.state, log: out.log });
   }
 
   return json({ error: 'Method not allowed.' }, 405);

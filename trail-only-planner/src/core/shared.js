@@ -224,6 +224,9 @@ export function mergeLogs(a, b, max = 5000) {
 export const LOG_KINDS = ['COMMIT', 'UNCOMMIT', 'QUICKFIX', 'QUICKFIX_UNDO', 'HOLD', 'HOLD_UNDO', 'SHOP', 'NOTE', 'CAPACITY', 'SETTING', 'REPORT', 'AUDIT', 'RESET',
   'CHECK', 'CHECK_CLOSED', 'CHECK_AT_SHOP', 'CHECK_IN_TRANSIT', 'CHECK_MISSED', 'CALL', 'CALL_UNDO', 'LOCK', 'ETA', 'PLAN', 'ROLLBACK'];
 
+/** Newest log entries kept inside the shared plan's KV value, so opening the page brings who-did-what with no extra KV call. */
+export const RECENT_LOG_KEEP = 500;
+
 /** Synced plans kept on the server for ⟲ Sync history (one KV key per slot, a ring of this many). */
 export const HISTORY_KEEP = 10;
 /** The ring size before it grew to HISTORY_KEEP; those slots stay readable until overwritten. */

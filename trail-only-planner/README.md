@@ -148,9 +148,10 @@ Create a second Pages project from this repository:
 Pages picks up `functions/` automatically:
 
 * `functions/_middleware.js`: HTTP Basic Auth on the whole site (refuses everything if the variables are unset).
-* `functions/api/state.js`: the shared plan. `GET` → `{ rev, state }` (`?since=rev` → 204 when unchanged);
+* `functions/api/state.js`: the shared plan. `GET` → `{ rev, state, log }` (`?since=rev` → 204 when unchanged);
   `PATCH { by, ops, entries }` applies per-key ops (`src/core/shared.js`) and writes the log entries.
-  KV keys: `state`, and one `log:<ISO time>:<rev>:<id>` per change.
+  KV keys: `state` (which also holds the newest 500 log entries, `RECENT_LOG_KEEP`, so the page-open read brings
+  the Action Log and "committed by" names with no extra KV call), and one `log:<ISO time>:<rev>:<id>` per change.
 * `functions/api/activity.js`: `GET ?from&to` (UTC days, default last 14) → the log, oldest first.
 
 Shared: the loaded report, shift date, winter priority, pit capacity, every unit override (commitments,
@@ -225,8 +226,16 @@ Nothing travels by itself (KV limits). The badge's tooltip says this when change
 reloading a window with unsynced changes asks first (a private window loses them when closed).
 **↺ Revert** (next to Sync, hosted only) discards this window's unsynced changes after a confirm and goes back
 to the last synced plan (as of the last Sync, or as loaded when the page opened). It makes no request; the
-discarded changes' log entries are dropped too. The page-open read now waits up to 15 s (was 5 s) before
-falling back to this browser's copy.
+discarded changes' log entries are dropped too. The page-open read waits up to 15 s. If it fails (timeout,
+network, server error) the page still counts as the shared site: it shows this browser's copy (or the built-in
+sample in a fresh window), the badge says **Shared plan not loaded: press ⇅ Sync**, and the next Sync loads the
+shared plan with any changes made meanwhile on top. The sample shown meanwhile is never sent as the shared
+report (before v1.5.69 a failed read dropped the page to a private copy, and a fresh window showed Dec 02).
+
+What a new window shows depends on what was synced: a report loaded in one window reaches the site, and so
+survives a deploy, a private window or another planner, only once that window presses **⇅ Sync**. A
+Cloudflare per-build preview link (`<hash>.<project>.pages.dev`) is a different site to the browser, with its
+own saved copy, so use the main site address.
 
 ## Audit: closed by shop
 

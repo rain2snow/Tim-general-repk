@@ -59,6 +59,8 @@ check(/^Shared with everyone · synced/.test(await ann.textContent('#syncBadge')
 check((await serverState()).state.overrides.CN2323.confirmedAddressed === true, 'a commitment reaches the server');
 
 const bo = await planner('Bo');
+const boOpen = await bo.textContent('#triageTableBody tr[data-unit-id="CN2323"] .defect-cell');
+check(/✓ Committed · Ann · /.test(boOpen), 'a planner who opens the page sees who committed before any Sync (the log comes with the plan)');
 await sync(bo);
 const boRow = await bo.textContent('#triageTableBody tr[data-unit-id="CN2323"] .defect-cell');
 check(/✓ Committed · Ann · /.test(boRow), 'the second planner sees Ann\'s commitment with her name');
@@ -167,6 +169,27 @@ await ann.click(`#syncHistoryModal [data-hist-restore="${before.rev}"]`);
 await ann.waitForFunction(() => !document.getElementById('syncHistoryModal').classList.contains('open'));
 check(JSON.stringify((await serverState()).state) === JSON.stringify(before.state), 'the restore can be undone from the same list');
 await sync(bo);
+
+// the shared plan does not load when the page opens (cold edge, outage): not a private copy, and Sync loads it
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, httpCredentials: LOGIN });
+  await asPlanner(ctx, 'Cy');
+  let down = true;
+  await ctx.route('**/api/state*', (r) => (down ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"cold start"}' }) : r.continue()));
+  const cy = await ctx.newPage();
+  cy.on('pageerror', (e) => errors.push(`Cy: ${e.message}`));
+  await cy.goto(pages.origin);
+  await cy.waitForFunction(() => document.getElementById('kpiTotalUnits').textContent !== '0');
+  check(/^Shared plan not loaded/.test(await cy.textContent('#syncBadge')) && await cy.isVisible('#syncBtn'), 'a failed first read says so and keeps the Sync button');
+  const revBefore = (await serverState()).rev;
+  down = false;
+  await sync(cy);
+  const srv = await serverState();
+  const cyOv = await cy.evaluate(() => Object.keys(window.trailPlanner.appState.unitOverrides).filter((k) => window.trailPlanner.appState.unitOverrides[k].confirmedAddressed).sort());
+  const srvOv = Object.keys(srv.state.overrides).filter((k) => srv.state.overrides[k].confirmedAddressed).sort();
+  check(srv.rev === revBefore && JSON.stringify(cyOv) === JSON.stringify(srvOv) && /^Shared with everyone/.test(await cy.textContent('#syncBadge')), 'Sync then loads the shared plan, and the built-in sample shown meanwhile is not sent');
+  await ctx.close();
+}
 
 // ⬇ Offline copy: the page exactly as served, and no shared-plan call
 const apiBefore = ann.apiCalls.length;
