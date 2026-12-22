@@ -15,7 +15,7 @@
 // PATCH { by, ops, entries } applies the ops (src/core/shared.js), bumps rev, logs the entries -> { rev, state, log }.
 // KV has no compare-and-swap: two PATCHes at the same instant can lose one op. Ops are per key (one unit,
 // one shop), so the window is small. The login middleware runs first.
-import { applyOps, emptyShared, opError, LOG_KINDS, HISTORY_KEEP, HISTORY_KEEP_OLD, RECENT_LOG_KEEP, historySummary } from '../../src/core/shared.js';
+import { applyOps, rebaseReportOps, emptyShared, opError, LOG_KINDS, HISTORY_KEEP, HISTORY_KEEP_OLD, RECENT_LOG_KEEP, historySummary } from '../../src/core/shared.js';
 
 const KEY = 'state';
 const MAX_BODY = 1024 * 1024;
@@ -111,7 +111,7 @@ export async function onRequest({ request, env }) {
     const cur = (await kv.get(KEY, 'json')) || { rev: 0, state: null };
     let out = { rev: cur.rev, state: cur.state, log: cur.log || [] };
     if (msg.ops.length) {
-      out = { rev: cur.rev + 1, savedAt: at, by, state: applyOps(cur.state || emptyShared(), msg.ops), log: withLog(cur.log, at, by, entries) };
+      out = { rev: cur.rev + 1, savedAt: at, by, state: applyOps(cur.state || emptyShared(), rebaseReportOps(cur.state, msg.ops)), log: withLog(cur.log, at, by, entries) };
       await kv.put(KEY, JSON.stringify(out), { metadata: { rev: out.rev } });
       await putHistory(kv, out);
     }

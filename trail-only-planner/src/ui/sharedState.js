@@ -31,6 +31,7 @@ export const sync = { hosted: false, status: 'local', at: null, error: '' };
 let logged = null;     // shared state as of the last log entry
 let base = null;       // hosted: the server state this browser's copy derives from (plus what it has sent)
 let rev = 0;
+let freshAt = 0;   // when this window last read the shared plan (page open or Sync)
 let unreached = false;   // hosted, but the shared plan did not load when the page opened: the next Sync loads it
 let outbox = [];       // log entries not yet sent to the server
 let remote = null;     // newer server state waiting until the planner is not mid-edit
@@ -166,7 +167,7 @@ async function poll() {
     const res = await fetch(unreached ? API : `${API}?since=${rev}`, { cache: 'no-store' });
     if (res.status === 200) { const body = await res.json(); if (body && body.rev > rev) remote = { rev: body.rev, state: body.state || emptyShared() }; takeLog(body && body.log); }
     else if (res.status !== 204) throw new Error(`HTTP ${res.status}`);
-    unreached = false;
+    unreached = false; freshAt = Date.now();
     if (sync.status === 'offline') sync.status = 'ok';
   } catch (err) { sync.status = 'offline'; sync.error = err.message || String(err); }
   await pullLog();
@@ -320,7 +321,7 @@ export function initSync({ server, recompute, renderSync }) {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') flushNow(); });
     window.addEventListener('beforeunload', warnOnLeave);
   } else if (server) {
-    sync.hosted = true; sync.status = 'ok';
+    sync.hosted = true; sync.status = 'ok'; freshAt = Date.now();
     outbox = loadOutbox();
     const saved = loadBase();
     // changes made here before the last reload that never reached the server
@@ -336,6 +337,12 @@ export function initSync({ server, recompute, renderSync }) {
     window.addEventListener('beforeunload', warnOnLeave);
   }
   logged = toShared(appState);
+}
+
+/** Hosted: how old this window's copy of the shared plan is, in ms (Infinity when it never loaded); 0 when not hosted. */
+export function copyAge() {
+  if (!sync.hosted) return 0;
+  return unreached || !freshAt ? Infinity : Date.now() - freshAt;
 }
 
 /** Header badge text. */

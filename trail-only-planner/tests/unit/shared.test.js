@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toShared, fromShared, diffShared, applyOps, opError, describeOps, describeOverride, commitmentIndex, unitHistory, mergeLogs, emptyShared } from '../../src/core/shared.js';
+import { toShared, fromShared, diffShared, applyOps, opError, describeOps, describeOverride, commitmentIndex, unitHistory, mergeLogs, emptyShared, rebaseReportOps } from '../../src/core/shared.js';
 import { StateVault } from '../../src/core/vault.js';
 import { sampleRows } from './helpers.js';
 
@@ -74,4 +74,32 @@ describe('accountability log', () => {
     expect(mergeLogs(a, b, 2).map((e) => e.id)).toEqual(['x', 'z']);
   });
   it('an empty state has every collection', () => expect(Object.keys(emptyShared())).toEqual(['report', 'settings', 'shops', 'overrides', 'audit', 'checks', 'calls']));
+});
+
+describe('report replaced on the server (Compare 2 Reports)', () => {
+  const rep = (day) => ({ fileName: `Report-Dec ${day} 2026.csv`, rows: [] });
+  const server = { ...emptyShared(), report: { current: rep('21'), previous: { ...rep('19'), anchorDate: '2026-12-19' } }, settings: { anchorDate: '2026-12-21' } };
+  const load = (prevDay) => [
+    { coll: 'report', key: 'current', value: rep('22') },
+    { coll: 'report', key: 'previous', value: { ...rep(prevDay), anchorDate: `2026-12-${prevDay}` } },
+    { coll: 'settings', key: 'anchorDate', value: '2026-12-22' },
+  ];
+  it('keeps the report the site had as previous when the loading window was behind', () => {
+    const out = applyOps(server, rebaseReportOps(server, load('19')));
+    expect(out.report.previous).toMatchObject({ fileName: 'Report-Dec 21 2026.csv', anchorDate: '2026-12-21' });
+    expect(out.report.current.fileName).toBe('Report-Dec 22 2026.csv');
+  });
+  it('leaves an up-to-date window, a same-day reload and other changes alone', () => {
+    const upToDate = load('21');
+    expect(rebaseReportOps(server, upToDate)).toBe(upToDate);
+    const sameDay = [{ coll: 'report', key: 'current', value: rep('21b') }];
+    expect(rebaseReportOps(server, sameDay)).toBe(sameDay);
+    const other = [{ coll: 'overrides', key: 'CN1', value: { confirmedAddressed: true } }];
+    expect(rebaseReportOps(server, other)).toBe(other);
+    expect(rebaseReportOps(null, load('19'))).toEqual(load('19'));
+  });
+  it('does not make a later report previous when an older one is loaded on purpose', () => {
+    const back = [{ coll: 'report', key: 'current', value: rep('20') }, { coll: 'settings', key: 'anchorDate', value: '2026-12-20' }];
+    expect(rebaseReportOps(server, back)).toBe(back);
+  });
 });

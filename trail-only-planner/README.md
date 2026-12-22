@@ -237,6 +237,14 @@ survives a deploy, a private window or another planner, only once that window pr
 Cloudflare per-build preview link (`<hash>.<project>.pages.dev`) is a different site to the browser, with its
 own saved copy, so use the main site address.
 
+**Loading a report on an old copy.** Compare 2 Reports takes as its earlier report the one this window had when the
+new one loaded. A window left open since an older report (say Dec 19, while another planner loaded and synced Dec 21)
+would pair Dec 22 with Dec 19. Two guards: loading a report in a window whose copy of the shared plan was last read
+more than 4 hours ago (or never loaded) asks first, and **OK** syncs before loading (a Sync the planner chose; no
+automatic KV call). And on Sync the server keeps the report it actually had as the earlier report when that is the
+later one (`rebaseReportOps` in `src/core/shared.js`), and the window gets it back in the same Sync. The next-day
+commitment check is computed in the loading window, so for it the Sync-first answer is the one that counts.
+
 ## Audit: closed by shop
 
 Under the next-day check's summary boxes, **Closed by shop** lists each committed shop as closed / committed

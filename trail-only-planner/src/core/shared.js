@@ -81,6 +81,25 @@ export function diffShared(a, b) {
 }
 
 /** Apply ops to a shared state; returns a new state. Applying the same ops twice changes nothing. */
+/**
+ * A window that loads a new report keeps the report it had as `previous` (Compare 2 Reports). When that window was
+ * behind (left open since an older report, or not synced), its `previous` is older than the report the shared plan
+ * actually had. On the server the report being replaced is known, so it becomes `previous` when it is the later one.
+ * -> the ops, with report.previous corrected where needed.
+ */
+export function rebaseReportOps(cur, ops) {
+  const next = (ops || []).find((o) => o.coll === 'report' && o.key === 'current' && o.value);
+  const had = cur && cur.report && cur.report.current, hadDate = cur && cur.settings && cur.settings.anchorDate;
+  if (!next || !had || !hadDate || had.fileName === next.value.fileName) return ops;
+  const dateOp = ops.find((o) => o.coll === 'settings' && o.key === 'anchorDate');
+  const newDate = dateOp ? dateOp.value : hadDate;
+  const prevOp = ops.find((o) => o.coll === 'report' && o.key === 'previous');
+  const prev = prevOp ? prevOp.value : cur.report.previous;
+  if (!(hadDate < newDate) || (prev && prev.anchorDate && prev.anchorDate >= hadDate)) return ops;
+  const replaced = { coll: 'report', key: 'previous', value: { fileName: had.fileName, anchorDate: hadDate, rows: had.rows } };
+  return [...ops.filter((o) => o !== prevOp), replaced];
+}
+
 export function applyOps(state, ops) {
   const out = clone(state || emptyShared());
   for (const c of COLLS) if (!out[c]) out[c] = {};

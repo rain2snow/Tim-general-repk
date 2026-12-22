@@ -34,7 +34,7 @@ import { initIdentity, plannerName } from './identity.js';
 import { renderMapView, showMapTab } from './mapView.js';
 import { downloadOfflineCopy } from './offlineCopy.js';
 import { openSyncHistory } from './syncHistory.js';
-import { initSync, noteChange, flushNow, pollNow, syncNow, pendingCount, resetLogged, sync, syncLabel, revertAll } from './sharedState.js';
+import { initSync, noteChange, flushNow, pollNow, syncNow, pendingCount, resetLogged, sync, syncLabel, revertAll, copyAge } from './sharedState.js';
 
 /** Put "committed by / at" from the accountability log on each committed unit (u.commitment). */
 function annotateCommitments() {
@@ -190,14 +190,26 @@ function wireAccountability() {
   });
 }
 
+/**
+ * Hosted: a report loaded onto an old copy of the shared plan (a window left open overnight) would start Compare
+ * and the next-day check from the report this window had, not the one the site has now. Offer a Sync first.
+ */
+const STALE_COPY_MS = 4 * 3600e3;
+async function freshBeforeReport() {
+  const age = copyAge();
+  if (age < STALE_COPY_MS) return;
+  const since = age === Infinity ? 'did not load when this page opened' : `was last read ${Math.round(age / 3600e3)} h ago`;
+  if (window.confirm(`This window's copy of the shared plan ${since}. Another planner may have loaded a newer report since.\n\nOK: Sync first, then load this report (recommended).\nCancel: load it now.`)) await syncNow();
+}
+
 function wireEvents() {
   const dz = document.getElementById('fileDropzone'), fi = document.getElementById('reportFileInput');
   dz.addEventListener('click', () => fi.click());
   dz.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fi.click(); } });
   dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
   dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
-  dz.addEventListener('drop', async e => { e.preventDefault(); dz.classList.remove('drag-over'); const f = e.dataTransfer?.files?.[0]; if (!f) return; if (/\.json$/i.test(f.name)) { try { appState.previousPlan = StateVault.validateAndParseBundle(await f.text(), true, appState.anchorDate); recomputeAll(); switchMainView('compliance'); } catch (err) { showError(err.message); } } else await loadFromBuffer(await f.arrayBuffer(), f.name); });
-  fi.addEventListener('change', async () => { const f = fi.files?.[0]; if (f) { await loadFromBuffer(await f.arrayBuffer(), f.name); fi.value = ''; } });
+  dz.addEventListener('drop', async e => { e.preventDefault(); dz.classList.remove('drag-over'); const f = e.dataTransfer?.files?.[0]; if (!f) return; if (/\.json$/i.test(f.name)) { try { appState.previousPlan = StateVault.validateAndParseBundle(await f.text(), true, appState.anchorDate); recomputeAll(); switchMainView('compliance'); } catch (err) { showError(err.message); } } else { await freshBeforeReport(); await loadFromBuffer(await f.arrayBuffer(), f.name); } });
+  fi.addEventListener('change', async () => { const f = fi.files?.[0]; if (f) { await freshBeforeReport(); await loadFromBuffer(await f.arrayBuffer(), f.name); fi.value = ''; } });
   document.getElementById('loadBuiltinSampleBtn').addEventListener('click', loadBuiltinSample);
   document.getElementById('dismissErrorBtn').addEventListener('click', clearError);
   document.getElementById('dismissOutdatedBtn').addEventListener('click', () => { appState.outdatedDismissed = true; renderOutdatedFileWarning(); });

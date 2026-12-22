@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, asPlanner } from './launch.mjs';
 import { startPages, LOGIN } from './pages.mjs';
+import { nextDayCsv } from './fixtures.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const shots = process.argv[2];
@@ -169,6 +170,26 @@ await ann.click(`#syncHistoryModal [data-hist-restore="${before.rev}"]`);
 await ann.waitForFunction(() => !document.getElementById('syncHistoryModal').classList.contains('open'));
 check(JSON.stringify((await serverState()).state) === JSON.stringify(before.state), 'the restore can be undone from the same list');
 await sync(bo);
+
+// Compare 2 Reports: a window left open since an older report loads the next one; the report the site had stays "previous"
+{
+  const load = async (p, day) => { await p.setInputFiles('#reportFileInput', { name: `Trail Only Preformatted Report-Dec ${day} 2026-0812.csv`, mimeType: 'text/csv', buffer: Buffer.from(nextDayCsv()) }); await p.waitForTimeout(800); await p.evaluate(() => window.trailPlanner.flushNow()); };
+  await load(bo, '03');
+  await sync(bo);
+  check(/Dec 03/.test((await serverState()).state.report.current.fileName), 'one planner loads and syncs the Dec 03 report');
+  // Ann's window still has Dec 02 and was last read hours ago
+  await ann.evaluate(() => { const real = window.realNow = Date.now; Date.now = () => real() + 5 * 3600e3; });
+  let asked = '';
+  ann.once('dialog', (d) => { asked = d.message(); d.dismiss(); });   // Cancel: load without syncing first
+  await load(ann, '04');
+  check(/last read 5 h ago/.test(asked), `loading a report on an hours-old copy offers a Sync first (${asked.split('\n')[0]})`);
+  await sync(ann);
+  const rep = (await serverState()).state.report;
+  check(/Dec 04/.test(rep.current.fileName) && /Dec 03/.test(rep.previous.fileName) && rep.previous.anchorDate === '2026-12-03', `the report the site had (Dec 03) stays the earlier report for Compare, not this window's Dec 02 (${rep.previous.fileName})`);
+  check(/Dec 03/.test(await ann.evaluate(() => window.trailPlanner.appState.previousReport.fileName)), 'and the window that loaded it gets that back on the same Sync');
+  await ann.evaluate(() => { Date.now = window.realNow; });
+  await sync(bo);
+}
 
 // the shared plan does not load when the page opens (cold edge, outage): not a private copy, and Sync loads it
 {
